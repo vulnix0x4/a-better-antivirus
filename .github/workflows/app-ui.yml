@@ -70,7 +70,7 @@ jobs:
           node --test --test-concurrency=1 --test-name-pattern="^i18n: every screen in ${LANG_PART} shows" i18n.test.mjs
       # The page's own rules (no markup parsing, no network, pinned vendored
       # files) are also checked from Go, where the app embeds it.
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         if: matrix.part == 'ui'
         with:
           go-version-file: go.mod
