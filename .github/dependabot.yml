@@ -1,10 +1,18 @@
 version: 2
+# Once a month, one pull request per kind (Go modules, GitHub Actions) with
+# every update bundled, instead of one pull request per dependency.
 updates:
   - package-ecosystem: gomod
-    directory: /
+    directories: ["/", "/cmd/aba-app"]
     schedule:
       interval: monthly
+    groups:
+      go:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
