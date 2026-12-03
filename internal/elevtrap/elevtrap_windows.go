@@ -260,11 +260,21 @@ func subKeys(k registry.Key) ([]subKey, error) {
 
 // Disarm takes ABA's audit rule off every key it put it on (those of
 // people signed in now; the rest stay in their registry file, logging
-// nothing with the audit policy put back).
+// nothing with the audit policy put back), and lets the keys Contain
+// kept from inheriting it inherit again, as they did before ABA.
 func Disarm(st *Store) error {
 	var errs []error
-	for key, inherit := range st.Read().Keys {
+	keys := st.Read().Keys
+	for key, inherit := range keys {
 		if err := winsec.ClearKeyAudit(key, ruleMask, inherit); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", key, err))
+		}
+	}
+	for key, inherit := range keys {
+		if _, classes, _ := UserHive(key); !inherit || !classes {
+			continue // (only a person's file types' top: Contain's)
+		}
+		if _, err := winsec.UnprotectKeyAudits(key); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", key, err))
 		}
 	}

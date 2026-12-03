@@ -294,6 +294,70 @@ func ownACEs(acl *windows.ACL) {
 	}
 }
 
+// UnprotectKeyAudits puts back how the keys right under HKEY_USERS\path
+// took audit rules from it before StripInheritedKeyAudit: each one it
+// stopped taking them that has none of its own (a protected, empty audit
+// list) takes them from path again. Run once ABA's rule is off path, so
+// there is nothing left there for them to take. It says how many keys it
+// changed. A key that's gone is fine.
+func UnprotectKeyAudits(path string) (int, error) {
+	k, err := registry.OpenKey(registry.USERS, path, registry.ENUMERATE_SUB_KEYS)
+	if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	names, err := k.ReadSubKeyNames(-1)
+	k.Close()
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	var errs []error
+	for _, name := range names {
+		changed, err := unprotectKeyAudit(path + `\` + name)
+		if changed {
+			n++
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", name, err))
+		}
+	}
+	return n, errors.Join(errs...)
+}
+
+// unprotectKeyAudit lets HKEY_USERS\path take audit rules from the key
+// above it again, if it doesn't and has none of its own.
+func unprotectKeyAudit(path string) (bool, error) {
+	k, err := openKeySecurity(path)
+	if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	sd, err := windows.GetSecurityInfo(windows.Handle(k), windows.SE_REGISTRY_KEY, windows.SACL_SECURITY_INFORMATION)
+	k.Close()
+	if err != nil {
+		return false, err
+	}
+	control, _, err := sd.Control()
+	if err != nil || control&windows.SE_SACL_PROTECTED == 0 {
+		return false, err
+	}
+	sacl, _, err := sd.SACL()
+	if err == nil && sacl != nil && aclAceCount(sacl) > 0 {
+		return false, nil // rules of its own: not one ABA left
+	}
+	err = windows.SetNamedSecurityInfo(`USERS\`+path, windows.SE_REGISTRY_KEY,
+		windows.SACL_SECURITY_INFORMATION|windows.UNPROTECTED_SACL_SECURITY_INFORMATION, nil, nil, nil, EmptyACL())
+	if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // ---- The look-alike Windows folder ----
 
 // MockFolderSDDL is the look-alike Windows folder's security: Windows'
