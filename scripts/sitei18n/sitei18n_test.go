@@ -45,6 +45,8 @@ var same = map[string]bool{
 	"Version": true, "·": true,
 	// (the Windows Terminal app: its menu name in every language)
 	"Terminal": true,
+	// (a product name)
+	"Discord": true,
 }
 
 func TestEveryWordIsTranslated(t *testing.T) {

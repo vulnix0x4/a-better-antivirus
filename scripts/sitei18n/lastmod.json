@@ -1,38 +1,38 @@
 {
  "aba-vs-antivirus/index.html": {
-  "sha256": "726c095ef366a56ed059a166d5f01f3d25f74f30f667040cfc1349f67bc5734a",
-  "date": "2026-12-01"
+  "sha256": "10ed3946eb7eb8e7e6f4cf1f4089c5e7af6b50754e46fe5c4c897c38f085c3a0",
+  "date": "2026-12-03"
  },
  "canary-files/index.html": {
-  "sha256": "c2e5cfb44095e527161a9f15697bb6fb572dbe837c50557f1c4c66f86c064709",
-  "date": "2026-12-01"
+  "sha256": "1d14bcc3bead07a8949bfaa22002464be6915ed6dd92ea16c71414bbbf0038aa",
+  "date": "2026-12-03"
  },
  "check-for-infostealers/index.html": {
-  "sha256": "2240e2466f1bafed37b2d4ada2697455df7a0b375247800784f111f89ff50743",
-  "date": "2026-12-01"
+  "sha256": "3a0803827583b93df7acbe26ab0b32ebad054dcfdf020e80610d9dadd2037da9",
+  "date": "2026-12-03"
  },
  "de/index.html": {
-  "sha256": "1aad8d6925b76d63bedef36041e6616556dd369eac7416cff19f71a400fcfb5e",
+  "sha256": "de99a618b8f5b0f8c59964f81a3778d0430dac624be061ccbaa46d9225a853fe",
   "date": "2026-12-03"
  },
  "es/index.html": {
-  "sha256": "a25698811f5a26fd40fb23f7664d1027f0e861c9e3372353b38e8fbb320bc868",
+  "sha256": "2d1b0ed7ff10b3a106072f3158f7554a2a68a61030b71101ffe23e4aed518b4d",
   "date": "2026-12-03"
  },
  "fr/index.html": {
-  "sha256": "311cf6565e929522b180a225caa02c2fd6aff3b3cd4ab42285d5f80d37bed478",
+  "sha256": "431d84dc0fe3c25c5ba5b32bca0a6d18eb8d25ea3046bb650797204dfe051674",
   "date": "2026-12-03"
  },
  "index.html": {
-  "sha256": "747ad8717b338f3432ade18845cbe1ceb17ea33b4316c54963b6c95b7d55c476",
+  "sha256": "1b139e534aa2ac7c67f455aa72004ec14d4bc84e21c1db423ec480ea12d95526",
   "date": "2026-12-03"
  },
  "pt-br/index.html": {
-  "sha256": "da4701cefdedf37160faed21906e62c7cf83daf820d5f978e0f594c2bb799077",
+  "sha256": "013e690479b2ffbf3e0bb7f5157e14d79ab1d8b98ad746275df7ae8ad433eb5a",
   "date": "2026-12-03"
  },
  "what-is-an-infostealer/index.html": {
-  "sha256": "77b6fb8a25ee5b9c148c85e817bc593805616dad877d516d54185c57567af87f",
-  "date": "2026-12-01"
+  "sha256": "d45950197242df8db670a07e5f568ba848960bbe52d89c1def8a55b86cc58554",
+  "date": "2026-12-03"
  }
 }

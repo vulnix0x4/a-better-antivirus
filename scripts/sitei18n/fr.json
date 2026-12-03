@@ -603,6 +603,14 @@
   [
    "<p>It installs the same ABA, the app included, and gets updates the same way. Before it runs anything, it checks that the download is signed by ABA's release key.</p>",
    "<p>Elle installe le même ABA, app comprise, qui reçoit ses mises à jour de la même façon. Avant de lancer quoi que ce soit, elle vérifie que le téléchargement est signé par la clé de publication d’ABA.</p>"
+  ],
+  [
+   "<p>Questions or ideas? Talk to the developer, and learn about malware and reverse engineering with the community on Discord.</p>",
+   "<p>Des questions ou des idées ? Parlez au développeur et découvrez les malwares et la rétro-ingénierie avec la communauté sur Discord.</p>"
+  ],
+  [
+   "<span class=\"btn-sub\">community</span>",
+   "<span class=\"btn-sub\">communauté</span>"
   ]
  ]
 }
