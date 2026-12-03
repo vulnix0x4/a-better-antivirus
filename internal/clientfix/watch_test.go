@@ -167,6 +167,29 @@ func TestWatchRestoreIsCapped(t *testing.T) {
 	}
 }
 
+func TestWatchLeavesAJustWrittenFileToItsLook(t *testing.T) {
+	now := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
+	p := `C:\Users\Ann\AppData\Local\Discord\app-1\modules\core-1\core\start.js`
+	d := &fakeDisk{files: map[string][]byte{p: []byte(evil)}}
+	ppl := []Person{{Files: []File{{Client: "Discord", Path: p}}, IO: d.io(t.TempDir(), now)}}
+	busy := true
+	w := &Watch{Now: func() time.Time { return now }, Busy: func(string) bool { return busy }}
+	if h := w.Health(ppl); h.Bad != 0 || len(h.Crit) != 0 || d.writes != 0 {
+		t.Fatalf("a file with a look coming was put back by the health check: %+v", h)
+	}
+	if mine, others := w.AfterCatch(ppl, now, []uint32{1}); len(mine)+len(others) != 0 || d.writes != 0 {
+		t.Fatalf("a file with a look coming was put back after a catch: %+v %+v", mine, others)
+	}
+	if _, fix, fixed := w.Written(File{Client: "Discord", Path: p}, ppl[0].IO, 5); !fixed || !fix.Restored {
+		t.Fatalf("Written: %+v", fix)
+	}
+	busy = false
+	d.files[p] = []byte(`require("C:\\Users\\Public\\x.js");` + "\n" + shipped)
+	if h := w.Health(ppl); h.Loaders != 1 || len(h.Warn) != 1 {
+		t.Fatalf("a loader: %+v", h)
+	}
+}
+
 func TestWatchLoaderToldLive(t *testing.T) {
 	now := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
 	p := `C:\Users\Ann\AppData\Local\Discord\app-1\modules\core-1\core\start.js`

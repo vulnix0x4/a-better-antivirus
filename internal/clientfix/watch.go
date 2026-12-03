@@ -28,6 +28,10 @@ type Watch struct {
 	unread map[string]int
 	// failed is how many times a file (path|SHA-256) couldn't be put back.
 	failed map[string]int
+	// Busy says whether a file has a look of its own coming, for a write
+	// just seen (the live watch: see the service's clientWritten). The health
+	// check leaves it to that: put back first, the writer would go uncaught.
+	Busy func(path string) bool
 	// Now and Logf: tests swap them.
 	Now  func() time.Time
 	Logf func(format string, args ...any)
@@ -142,8 +146,9 @@ type Person struct {
 // Health is what a health check found.
 type Health struct {
 	// Found is how many startup files there are; Bad how many were
-	// changed to steal, and Unchecked how many couldn't be read.
-	Found, Bad, Unchecked int
+	// changed to steal, Loaders how many load a file ABA doesn't know, and
+	// Unchecked how many couldn't be read.
+	Found, Bad, Loaders, Unchecked int
 	// Crit (code, put back), Warn (a loader) and Unreadable are the files
 	// to alert about now: each once.
 	Crit, Warn, Unreadable []alerts.ClientFix
@@ -163,6 +168,10 @@ func (w *Watch) Health(people []Person) Health {
 	for _, p := range people {
 		for _, f := range p.Files {
 			h.Found++
+			if w.Busy != nil && w.Busy(f.Path) {
+				w.logf("discord check: %s was just written: left to the look at that write", f.Path)
+				continue
+			}
 			seen := Look(f, p.IO)
 			if seen.Err != nil {
 				w.unread[f.Path]++
@@ -170,7 +179,7 @@ func (w *Watch) Health(people []Person) Health {
 				if p.IO.Blocked != nil && p.IO.Blocked(seen.Err) || w.unread[f.Path] >= unreadAfter {
 					h.Unchecked++
 					if w.tellOnce(f.Path + "|unreadable") {
-						h.Unreadable = append(h.Unreadable, Unread(f, seen.Err, w.now()))
+						h.Unreadable = append(h.Unreadable, Unread(f, p.IO.why(seen.Err), w.now()))
 					}
 				}
 				continue
@@ -190,6 +199,7 @@ func (w *Watch) Health(people []Person) Health {
 					h.Crit = append(h.Crit, fix)
 				}
 			case Loader:
+				h.Loaders++
 				if w.tellOnce(f.Path + "|" + seen.Sum()) {
 					w.logf("discord check: %s loads %s", f.Path, strings.Join(seen.Loads, ", "))
 					h.Warn = append(h.Warn, Fix(seen, w.now()))
@@ -200,9 +210,16 @@ func (w *Watch) Health(people []Person) Health {
 	return h
 }
 
-// Unread is the fix (nothing done) for file f that couldn't be read: err.
-func Unread(f File, err error, now time.Time) alerts.ClientFix {
-	return alerts.ClientFix{Client: f.Client, Path: f.Path, Found: string(Unreadable), Problem: err.Error(), Time: now}
+// Unread is the fix (nothing done) for file f that couldn't be read: why.
+func Unread(f File, why string, now time.Time) alerts.ClientFix {
+	return alerts.ClientFix{Client: f.Client, Path: f.Path, Found: string(Unreadable), Problem: why, Time: now}
+}
+
+func (o IO) why(err error) string {
+	if o.Why != nil {
+		return o.Why(err)
+	}
+	return err.Error()
 }
 
 // AfterCatch is what a caught program did to the Discord apps, for its
@@ -235,8 +252,8 @@ func (w *Watch) AfterCatch(people []Person, started time.Time, pids []uint32) (m
 	during := func(t time.Time) bool { return !started.IsZero() && !t.IsZero() && t.After(since) }
 	for _, p := range people {
 		for _, f := range p.Files {
-			if seen[strings.ToLower(f.Path)] {
-				continue
+			if seen[strings.ToLower(f.Path)] || w.Busy != nil && w.Busy(f.Path) {
+				continue // (one just written: its own look comes, and catches the writer)
 			}
 			got := Look(f, p.IO)
 			if got.Err != nil {

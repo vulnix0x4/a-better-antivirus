@@ -1,6 +1,9 @@
 package baits
 
-import "errors"
+import (
+	"errors"
+	"strings"
+)
 
 // ErrTooBig is what ReadAppFile gives for a file bigger than it was asked
 // to read.
@@ -17,6 +20,22 @@ var ErrNotYours = errors.New("isn't yours")
 // wrote into Discord from ABA).
 func Blocked(err error) bool {
 	return errors.Is(err, ErrRedirect) || errors.Is(err, ErrNotYours)
+}
+
+// BlockedWhy says in a few words what was done to a file for err (one
+// Blocked says yes to); any other error as it is.
+func BlockedWhy(err error) string {
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, ErrNotYours):
+		return "the file was given to another owner"
+	case errors.Is(err, ErrRedirect) && strings.Contains(err.Error(), "hard link"):
+		return "the file was given a second name (a hard link)"
+	case errors.Is(err, ErrRedirect):
+		return "the file was made a link to somewhere else"
+	}
+	return err.Error()
 }
 
 // maxHash is the most of an app's file HashAppFile reads: a file padded past

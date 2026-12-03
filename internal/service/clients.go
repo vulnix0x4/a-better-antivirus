@@ -28,7 +28,7 @@ var (
 )
 
 func (s *server) clientWatch() *clientfix.Watch {
-	clientLogOnce.Do(func() { clientWork.Logf = s.log.Printf })
+	clientLogOnce.Do(func() { clientWork.Logf, clientWork.Busy = s.log.Printf, clientBusy })
 	return &clientWork
 }
 
@@ -66,6 +66,7 @@ func clientIO(u config.UserInfo) clientfix.IO {
 		Changed:  func(p string) (time.Time, bool) { return baits.AppFileChanged(u, p) },
 		Hash:     func(p string) (string, error) { return baits.HashAppFile(u, p) },
 		Blocked:  baits.Blocked,
+		Why:      baits.BlockedWhy,
 		Evidence: paths.EvidenceDir(),
 	}
 }
@@ -111,8 +112,10 @@ func (s *server) clientHealth(cfg *config.Config, add func(name string, ok bool,
 		add("Discord", false, "a stealer had changed Discord to steal your login: see the alert")
 	case h.Unchecked > 0:
 		add("Discord", false, "ABA can't check the file Discord starts from: see the alert")
+	case h.Loaders > 0:
+		add("Discord", false, "the file Discord starts from loads something ABA doesn't know: see the alert")
 	default:
-		add("Discord", true, "the file Discord starts from is Discord's own (checked every 5 minutes)")
+		add("Discord", true, "nothing a stealer would put there in the file Discord starts from (checked every 5 minutes)")
 	}
 }
 

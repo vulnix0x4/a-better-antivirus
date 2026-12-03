@@ -207,6 +207,19 @@ file it runs Discord as usual.
 | Windows Backup (`wbadmin start backup -include:C:` to a second disk, the wbengine service) | no alert, and no audit event at all: it copies the drive block by block, not file by file |
 | `robocopy /B` run as administrator, copying Documents out of a shadow copy | critical, the same as main gives the same robocopy copying Documents from the drive (robocopy is one of the built-in tools ABA treats as abused): nothing new |
 
+### After review: a second run (a fresh clone, a stand-in Discord folder, the branch with the review fixes)
+
+| Run | Result |
+|---|---|
+| code written by a program from Downloads | frozen, put back, evidence kept, critical (1.4 s) |
+| the same code again, by another program | frozen, put back; **the same evidence folder** (no second copy) |
+| code, then a second name for the file (a hard link) | frozen, critical: "and then the file was given a second name (a hard link), so that ABA can't look at what it wrote" (5 s: after the three looks); the next health check: a warning "ABA can't check Discord for a stealer's code", and Discord's health line says so |
+| ABA's audit rule taken off the modules folder, then a health check | "the audit rule was gone … put back" in the log, the rule back on; code written next: frozen |
+| BetterDiscord's two lines loading `C:\Users\Public\BetterDiscord\data\betterdiscord.asar` | a warning (a loader ABA doesn't know), not left alone |
+| the same two lines loading the person's own `%APPDATA%\BetterDiscord\data\betterdiscord.asar` | left alone (log only) |
+| a bait read through a shadow copy (now matched on the main loop) | critical, frozen, the shadow copy named |
+| code written while the live watch was off, then another program caught at a bait | that program's report doesn't mention Discord; a separate critical alert "Discord was changed to steal your Discord login", file put back |
+
 Unit tests: `internal/clientfix` (what Discord ships, every kind of file, the BetterDiscord shapes on Windows and macOS,
 finding the files on each system, putting back, evidence, no tell-tale strings written out), `internal/engine`
 (caught whoever signed it, a loader is a warning), `internal/service` (shadow-copy names), `internal/winsec` (the rule

@@ -55,6 +55,12 @@ func TestBlocked(t *testing.T) {
 			t.Errorf("Blocked(%v) = %v", c.err, got)
 		}
 	}
+	if w := BlockedWhy(fmt.Errorf("p %w (it has another name: a hard link): ABA won't use it", ErrRedirect)); w != "the file was given a second name (a hard link)" {
+		t.Errorf("BlockedWhy: %q", w)
+	}
+	if w := BlockedWhy(fmt.Errorf("p %w (it belongs to user 0)", ErrNotYours)); w != "the file was given to another owner" {
+		t.Errorf("BlockedWhy: %q", w)
+	}
 	if !strings.Contains(fmt.Errorf("p %w (it belongs to user 0)", ErrNotYours).Error(), "isn't yours") {
 		t.Error("the words changed")
 	}

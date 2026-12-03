@@ -89,6 +89,15 @@ func addClientDir(dir string) {
 	})
 }
 
+// clientBusy says whether startup file p has a look coming at a write just
+// seen (see clientfix.Watch.Busy).
+func clientBusy(p string) bool {
+	clientLive.mu.Lock()
+	defer clientLive.mu.Unlock()
+	_, due := clientLive.due[strings.ToLower(p)]
+	return due
+}
+
 // clientAudit takes an audited access below a watched modules folder: it
 // reports whether the event was one (and so dealt with: never a bait's). A
 // write of a startup file (or into its folder: a new file there) has the
@@ -193,7 +202,7 @@ func (s *server) clientWritten(ctx context.Context, u config.UserInfo, file, key
 		// Written, then made so that ABA won't read it: hiding what was
 		// written. Discord never does that.
 		s.log.Printf("discord watch: %s (pid %d) wrote %s, and it can't be read the safe way now: %v", oa.ProcessName, oa.ProcessID, file, got.Err)
-		s.clientCatch(oa, clientfix.Unread(f, got.Err, time.Now()), got)
+		s.clientCatch(oa, clientfix.Unread(f, baits.BlockedWhy(got.Err), time.Now()), got)
 	case got.Err != nil:
 		s.log.Printf("discord watch: %s written by %s; couldn't look at it: %v (the health check looks again)", file, oa.ProcessName, got.Err)
 	case got.Kind == clientfix.Loader:
@@ -215,7 +224,7 @@ func (s *server) clientCatch(oa *evtlog.ObjectAccess, fix alerts.ClientFix, got 
 	in := &detect.Inject{Client: fix.Client, Code: got.Kind == clientfix.Injected, Loads: got.Loads, Links: got.Links,
 		Restored: fix.Restored, Evidence: fix.Evidence, Problem: fix.Problem}
 	if got.Err != nil {
-		in.Hidden = got.Err.Error()
+		in.Hidden = baits.BlockedWhy(got.Err)
 	}
 	s.eng.HandleAccess(&detect.Access{Time: oa.Time, Op: detect.OpInject, PID: oa.ProcessID, Image: oa.ProcessName,
 		User: oa.User, UserID: oa.UserSID, Path: fix.Path, Inject: in})

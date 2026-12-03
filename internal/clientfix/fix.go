@@ -38,6 +38,8 @@ type IO struct {
 	// Blocked says whether a Read error means the file was made so that ABA
 	// won't read it the safe way (see baits.Blocked; nil: never).
 	Blocked func(error) bool
+	// Why says what a Read error means, in a few words (nil: its text).
+	Why func(error) string
 	// Evidence is the folder changed files are kept in ("" to keep none).
 	Evidence string
 	Now      func() time.Time
