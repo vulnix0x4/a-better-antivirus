@@ -98,6 +98,12 @@ $env:ABA_ARGS = 'install --yes --preset strict --learning 0'; irm https://raw.gi
 
 </details>
 
+## Support ABA
+
+ABA is free and open source, built in spare time. If it's useful to you, you can support it on [Ko-fi](https://ko-fi.com/vulnix) (by card, no account needed) or through [GitHub Sponsors](https://github.com/sponsors/vulnix0x4). Thank you!
+
+Questions, ideas, or just into malware and reversing? Join the [Discord](https://discord.gg/vulnix).
+
 ## Why this works
 
 Infostealers (Lumma, RedLine, Vidar, StealC…) are the most common malware on personal PCs. They sweep your browsers, wallets, Discord and Telegram sessions, and documents, zip it all up and upload it — usually within seconds. Most **collect first and upload at the end**, and collecting means opening files in known places. ABA puts tripwires in those exact places.
@@ -454,12 +460,6 @@ go build -o dist/aba.exe ./cmd/aba
 ```
 
 Admin-only integration tests (real audit rules, Security log, WFP) run in CI, or locally from an elevated shell with `ABA_INTEGRATION=1 go test ./internal/integration/`. CI also runs full end-to-end suites (install → fake stealers → freeze/kill/isolate → uninstall) on real Windows, Linux and macOS machines for every push. See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Support ABA
-
-ABA is free and open source, built in spare time. If it's useful to you, you can support it on [Ko-fi](https://ko-fi.com/vulnix) (by card, no account needed) or through [GitHub Sponsors](https://github.com/sponsors/vulnix0x4). Thank you!
-
-Questions, ideas, or just into malware and reversing? Join the [Discord](https://discord.gg/vulnix).
 
 ## Security
 
