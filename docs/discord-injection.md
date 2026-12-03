@@ -226,6 +226,19 @@ file it runs Discord as usual.
 | a bait read through a shadow copy (now matched on the main loop) | critical, frozen, the shadow copy named |
 | code written while the live watch was off, then another program caught at a bait | that program's report doesn't mention Discord; a separate critical alert "Discord was changed to steal your Discord login", file put back |
 
+### After the second review: a third run (a fresh clone, the same stand-in Discord folder)
+
+| Run | Result |
+|---|---|
+| Windows' list of shadow copies (lab test) | `harddiskvolumeshadowcopy1 -> C:` |
+| a bait read through that shadow copy | critical, frozen, the copy named |
+| half of Discord's line written (`module.exports = requ`) | log only ("still empty"), nothing caught |
+| Discord's own line written by PowerShell, the stand-in's code 1.2 s later (one look sees both) | the stand-in frozen and named, not PowerShell (the program blamed is the last to open the file before the look, once the Security log has named every writer) |
+| the live watch off, the same code written back twice, a health check after each | put back both times, **two** alerts (told again when it comes back) |
+| a second version folder, then removed | dropped from ABA's record |
+| a version folder ABA no longer watches, still there | its rule taken off, dropped from the record |
+| `aba uninstall` | "Removing the Discord watch's audit rules 1 folder(s)"; no rule left |
+
 Unit tests: `internal/clientfix` (what Discord ships, every kind of file, the BetterDiscord shapes on Windows and macOS,
 finding the files on each system, putting back, evidence, no tell-tale strings written out), `internal/engine`
 (caught whoever signed it, a loader is a warning), `internal/service` (shadow-copy names), `internal/winsec` (the rule

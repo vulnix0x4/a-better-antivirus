@@ -30,9 +30,33 @@ var clientLive struct {
 	// armed are the modules folders with ABA's rule (lower case), and whose
 	// they are.
 	armed map[string]config.UserInfo
-	// due are the startup files to look at soon, with the event that said
-	// they were written.
-	due map[string]*evtlog.ObjectAccess
+	// due are the startup files to look at soon, with the events that said
+	// they were written (the latest last, at most dueKeep).
+	due map[string][]*evtlog.ObjectAccess
+}
+
+// dueKeep is how many writes of one file are kept for its look.
+const dueKeep = 16
+
+// clientSettle is how long the look waits, once it has found what was
+// written, for the Security log to name every program that wrote the file
+// until then (it does, a few milliseconds to about a second after): the one
+// to blame is the last of them, not the first that set the look going.
+const clientSettle = 1500 * time.Millisecond
+
+// lastWriter is the latest of writes whose open came at or before at (the
+// moment the look found what it found); the earliest if none did.
+func lastWriter(writes []*evtlog.ObjectAccess, at time.Time) *evtlog.ObjectAccess {
+	var best *evtlog.ObjectAccess
+	for _, oa := range writes {
+		if !oa.Time.After(at) && (best == nil || !oa.Time.Before(best.Time)) {
+			best = oa
+		}
+	}
+	if best == nil && len(writes) > 0 {
+		best = writes[0]
+	}
+	return best
 }
 
 // clientLooks are when a startup file is looked at after a write is seen
@@ -184,12 +208,15 @@ func (s *server) clientAudit(ctx context.Context, oa *evtlog.ObjectAccess) bool 
 		return true // another of the module's files (Discord's updater at work)
 	}
 	if clientLive.due == nil {
-		clientLive.due = map[string]*evtlog.ObjectAccess{}
+		clientLive.due = map[string][]*evtlog.ObjectAccess{}
 	}
 	key := strings.ToLower(file)
-	_, waiting := clientLive.due[key]
+	list, waiting := clientLive.due[key]
 	cp := *oa
-	clientLive.due[key] = &cp // the latest writer
+	if len(list) >= dueKeep {
+		list = list[1:]
+	}
+	clientLive.due[key] = append(list, &cp)
 	if !waiting {
 		go s.safe("discord watch", func() { s.clientWritten(ctx, u, file, key) })
 	}
@@ -207,21 +234,30 @@ func (s *server) clientWritten(ctx context.Context, u config.UserInfo, file, key
 	o := clientIO(u)
 	w := s.clientWatch()
 	taken := false
-	writer := func() *evtlog.ObjectAccess {
+	writes := func() []*evtlog.ObjectAccess {
 		clientLive.mu.Lock()
 		defer clientLive.mu.Unlock()
-		oa := clientLive.due[key]
+		list := clientLive.due[key]
 		delete(clientLive.due, key)
 		taken = true
-		return oa
+		return list
 	}
 	defer func() {
 		// Left early (the service stopping, a panic): the file mustn't stay
 		// "being looked at" (see clientBusy), or no look would start again.
 		if !taken {
-			writer()
+			writes()
 		}
 	}()
+	// writer is the program that wrote what was found at found: picked once
+	// the Security log has had time to name every writer up to then.
+	writer := func(found time.Time) *evtlog.ObjectAccess {
+		select {
+		case <-ctx.Done():
+		case <-time.After(clientSettle):
+		}
+		return lastWriter(writes(), found)
+	}
 	var got clientfix.Seen
 	for _, at := range clientLooks {
 		select {
@@ -229,23 +265,23 @@ func (s *server) clientWritten(ctx context.Context, u config.UserInfo, file, key
 			return
 		case <-time.After(time.Until(heard.Add(at))):
 		}
-		clientLive.mu.Lock()
-		pid := clientLive.due[key].ProcessID
-		clientLive.mu.Unlock()
 		var fix alerts.ClientFix
 		var fixed bool
-		got, fix, fixed = w.Written(f, o, pid)
+		found := time.Now()
+		got, fix, fixed = w.Written(f, o)
 		if fixed {
 			// Put back at once, before anything else: the stealing would go
-			// on from the next time Discord starts.
-			oa := writer()
+			// on from the next time Discord starts. Then whose doing it was.
+			oa := writer(found)
+			w.Note(fix, oa.ProcessID)
 			s.log.Printf("discord watch: %s (pid %d) wrote code into %s (sha256 %s); put back: %v %s; evidence %s",
 				oa.ProcessName, oa.ProcessID, file, fix.SHA256, fix.Restored, fix.Problem, fix.Evidence)
 			s.clientCatch(oa, fix, got)
 			if !fix.Restored {
 				// Changed again as it was put back: now that the writer is
 				// frozen, once more.
-				if again, fix2, ok := w.Written(f, o, oa.ProcessID); ok {
+				if again, fix2, ok := w.Written(f, o); ok {
+					w.Note(fix2, oa.ProcessID)
 					s.log.Printf("discord watch: %s put back again: %v %s", file, fix2.Restored, fix2.Problem)
 				} else if again.Err == nil {
 					s.log.Printf("discord watch: %s is now %s", file, again.Kind)
@@ -257,7 +293,13 @@ func (s *server) clientWritten(ctx context.Context, u config.UserInfo, file, key
 			break
 		}
 	}
-	oa := writer()
+	var oa *evtlog.ObjectAccess
+	if got.Err != nil && baits.Blocked(got.Err) || got.Err == nil && got.Kind == clientfix.Loader {
+		oa = writer(time.Now()) // (a catch: whose, once every writer is named)
+	} else {
+		writes := writes()
+		oa = writes[len(writes)-1]
+	}
 	switch {
 	case got.Err != nil && baits.Blocked(got.Err):
 		// Written, then made so that ABA won't read it: hiding what was

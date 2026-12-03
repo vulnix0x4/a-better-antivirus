@@ -303,9 +303,10 @@ func (w *Watch) AfterCatch(people []Person, started time.Time, pids []uint32) (m
 	return mine, others
 }
 
-// Written is a look at file f, seen written by the program pid: code there
-// is put back at once (fixed; at most maxTries times for the same contents).
-func (w *Watch) Written(f File, o IO, pid uint32) (got Seen, fix alerts.ClientFix, fixed bool) {
+// Written is a look at file f, seen written: code there is put back at once
+// (fixed; at most maxTries times for the same contents). Which program wrote
+// it is told after (Note), once its event is in.
+func (w *Watch) Written(f File, o IO) (got Seen, fix alerts.ClientFix, fixed bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.init()
@@ -313,6 +314,20 @@ func (w *Watch) Written(f File, o IO, pid uint32) (got Seen, fix alerts.ClientFi
 	if got.Err != nil || got.Kind != Injected {
 		return got, alerts.ClientFix{}, false
 	}
-	fix, _ = w.restore(got, o, pid)
+	fix, _ = w.restore(got, o, 0)
 	return got, fix, true
+}
+
+// Note says fix (from Written) was the program pid's doing: its report
+// lists it (see AfterCatch).
+func (w *Watch) Note(fix alerts.ClientFix, pid uint32) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for i := len(w.recent) - 1; i >= 0; i-- {
+		if w.recent[i].Path == fix.Path && w.recent[i].Time.Equal(fix.Time) {
+			w.recent[i].pid = pid
+			return
+		}
+	}
+	w.note(fix, pid)
 }

@@ -181,7 +181,7 @@ func TestWatchLeavesAJustWrittenFileToItsLook(t *testing.T) {
 	if mine, others := w.AfterCatch(ppl, now, []uint32{1}); len(mine)+len(others) != 0 || d.writes != 0 {
 		t.Fatalf("a file with a look coming was put back after a catch: %+v %+v", mine, others)
 	}
-	if _, fix, fixed := w.Written(File{Client: "Discord", Path: p}, ppl[0].IO, 5); !fixed || !fix.Restored {
+	if _, fix, fixed := w.Written(File{Client: "Discord", Path: p}, ppl[0].IO); !fixed || !fix.Restored {
 		t.Fatalf("Written: %+v", fix)
 	}
 	busy = false
@@ -198,7 +198,7 @@ func TestWatchLoaderToldLive(t *testing.T) {
 	d := &fakeDisk{files: map[string][]byte{p: []byte(loader)}}
 	o := d.io(t.TempDir(), now)
 	w := &Watch{Now: func() time.Time { return now }}
-	got, _, fixed := w.Written(File{Client: "Discord", Path: p}, o, 42)
+	got, _, fixed := w.Written(File{Client: "Discord", Path: p}, o)
 	if fixed || got.Kind != Loader {
 		t.Fatalf("Written: %+v %v", got, fixed)
 	}
@@ -226,8 +226,10 @@ func TestWatchAfterCatchBlamesOnlyItsOwn(t *testing.T) {
 	// A file the program was seen writing (put back live), by its pid.
 	pd := mod + `core-3\core\start.js`
 	d.files[pd] = []byte("x(2);\n" + shipped)
-	if _, fix, fixed := w.Written(File{Client: "Discord", Path: pd}, o, 77); !fixed || !fix.Restored {
+	if _, fix, fixed := w.Written(File{Client: "Discord", Path: pd}, o); !fixed || !fix.Restored {
 		t.Fatalf("Written: %+v", fix)
+	} else {
+		w.Note(fix, 77)
 	}
 
 	mine, others := w.AfterCatch(ppl, start, []uint32{77, 78})
