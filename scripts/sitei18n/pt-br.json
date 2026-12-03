@@ -591,6 +591,18 @@
   [
    "<p>With automatic updates on (the default on Windows), ABA checks GitHub about once a day and installs a new version only if it's signed with ABA's release key. To get new versions a few days early, turn on <b>Get new versions early (beta)</b> in Settings › Updates. Betas are signed and checked like every release.</p>",
    "<p>Com as atualizações automáticas ligadas (o padrão no Windows), o ABA consulta o GitHub mais ou menos uma vez por dia e só instala uma versão nova se ela for assinada com a chave de lançamento do ABA. Para receber as versões novas alguns dias antes, ligue <b>Receber versões antes (beta)</b> em Configurações › Atualizações. As betas são assinadas e verificadas como qualquer versão.</p>"
+  ],
+  [
+   "<summary>Blocked by Windows Defender or your antivirus?</summary>",
+   "<summary>Bloqueado pelo Windows Defender ou pelo seu antivírus?</summary>"
+  ],
+  [
+   "<p>Antivirus programs sometimes block a new installer for a few days, until they have seen enough people run it. Each ABA release is reported to them. Meanwhile, install with this command instead: open PowerShell (right-click Start, then <b>Terminal</b>), paste it and press Enter.</p>",
+   "<p>Às vezes os antivírus bloqueiam um instalador novo por alguns dias, até que pessoas suficientes o tenham executado. Cada versão do ABA é informada a eles. Enquanto isso, instale com este comando: abra o PowerShell (clique com o botão direito em Iniciar e depois em <b>Terminal</b>), cole-o e pressione Enter.</p>"
+  ],
+  [
+   "<p>It installs the same ABA, the app included, and gets updates the same way. Before it runs anything, it checks that the download is signed by ABA's release key.</p>",
+   "<p>Ele instala o mesmo ABA, com o app incluído, e recebe atualizações do mesmo jeito. Antes de executar qualquer coisa, ele confere se o download está assinado com a chave de versões do ABA.</p>"
   ]
  ]
 }

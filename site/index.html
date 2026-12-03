@@ -280,6 +280,15 @@
           </details>
         </div>
         <!-- ═══ UNSIGNED-INSTALLER BLOCK: END ═══ -->
+
+        <div class="unsigned" id="blocked">
+          <details class="hash">
+            <summary>Blocked by Windows Defender or your antivirus?</summary>
+            <p>Antivirus programs sometimes block a new installer for a few days, until they have seen enough people run it. Each ABA release is reported to them. Meanwhile, install with this command instead: open PowerShell (right-click Start, then <b>Terminal</b>), paste it and press Enter.</p>
+            <div class="cmd"><pre tabindex="0" aria-label="PowerShell command"><code id="cmd-win">irm https://raw.githubusercontent.com/vulnix0x4/a-better-antivirus/main/install.ps1 | iex</code></pre><button type="button" class="copy" data-copy="cmd-win" hidden>Copy</button></div>
+            <p>It installs the same ABA, the app included, and gets updates the same way. Before it runs anything, it checks that the download is signed by ABA's release key.</p>
+          </details>
+        </div>
       </div>
 
       <div class="others">

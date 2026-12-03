@@ -281,6 +281,15 @@
           </details>
         </div>
         <!-- ═══ UNSIGNED-INSTALLER BLOCK: END ═══ -->
+
+        <div class="unsigned" id="blocked">
+          <details class="hash">
+            <summary>¿Lo bloquea Windows Defender o tu antivirus?</summary>
+            <p>A veces los antivirus bloquean un instalador nuevo durante unos días, hasta que lo han ejecutado suficientes personas. Cada versión de ABA se les notifica. Mientras tanto, instala con este comando: abre PowerShell (clic derecho en Inicio y luego <b>Terminal</b>), pégalo y pulsa Intro.</p>
+            <div class="cmd"><pre tabindex="0" aria-label="Comando de PowerShell"><code id="cmd-win">irm https://raw.githubusercontent.com/vulnix0x4/a-better-antivirus/main/install.ps1 | iex</code></pre><button type="button" class="copy" data-copy="cmd-win" hidden>Copiar</button></div>
+            <p>Instala el mismo ABA, con la app incluida, y recibe las actualizaciones igual. Antes de ejecutar nada, comprueba que la descarga está firmada con la clave de versiones de ABA.</p>
+          </details>
+        </div>
       </div>
 
       <div class="others">
