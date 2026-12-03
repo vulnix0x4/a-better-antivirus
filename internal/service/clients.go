@@ -83,16 +83,19 @@ func clientFiles(cfg *config.Config) []clientfix.Person {
 // and alerts about what it found, one alert for each kind; and makes sure
 // the live watch is on every Discord version's modules folder.
 func (s *server) clientHealth(cfg *config.Config, add func(name string, ok bool, detail string)) {
+	var people []clientfix.Person
 	for _, u := range clientPeople(cfg) {
+		files := clientfix.Find(u, runtime.GOOS, nil)
 		done := map[string]bool{}
-		for _, f := range clientfix.Find(u, runtime.GOOS, nil) {
+		for _, f := range files {
 			if k := strings.ToLower(f.Modules); !done[k] {
 				done[k] = true
 				s.armClient(u, f.Modules)
 			}
 		}
+		people = append(people, clientfix.Person{Files: files, IO: clientIO(u)})
 	}
-	h := s.clientWatch().Health(clientFiles(cfg))
+	h := s.clientWatch().Health(people)
 	if len(h.Crit) > 0 {
 		s.clientAlert(h.Crit, config.TierCritical)
 	}
