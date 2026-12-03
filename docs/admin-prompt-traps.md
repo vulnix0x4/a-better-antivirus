@@ -86,7 +86,7 @@ saw anything (it names them `Behavior:Win32/UACBypassExp.T!gen`,
 `VirTool:Win32/UACBypassExp.gen!B`, `Behavior:Win32/UACBypassExp.F!sdclt`,
 `VirTool:Win32/UACBypassExpReg.B` and `VirTool:Win32/SilentCleanupUACBypass.A`).
 These traps are for the PCs where that isn't so: Defender switched off or
-replaced, or blinded first by the malware (see the Defender blind watch),
+replaced, or blinded first by the malware (ABA's Defender watch catches that),
 or a route it doesn't know. They take nothing from Defender and run
 alongside it.
 
