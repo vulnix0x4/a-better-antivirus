@@ -38,9 +38,9 @@ type elevWatch struct {
 	mockPath string
 
 	elevMu    sync.Mutex
-	elevHives map[string]bool            // people's registries armed already
-	elevTops  map[string]map[string]bool // per person's file types, the keys right under it Contain has looked at
-	elevSeen  map[string]time.Time       // trap and program caught at it, when
+	elevHives map[string]bool              // people's registries armed already
+	elevTops  map[string]map[string]uint64 // per person's file types, the keys right under it Contain has looked at
+	elevSeen  map[string]time.Time         // trap and program caught at it, when
 
 	taskOnce sync.Once
 	taskQ    chan *evtlog.Event // reports of tasks made or deleted, to judge in order
@@ -393,7 +393,7 @@ func (s *server) containElevation(hives []string) {
 		}
 		s.elevMu.Lock()
 		if s.elevTops == nil {
-			s.elevTops = map[string]map[string]bool{}
+			s.elevTops = map[string]map[string]uint64{}
 		}
 		s.elevTops[h] = now
 		s.elevMu.Unlock()

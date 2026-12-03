@@ -199,35 +199,63 @@ func Arm(st *Store) (n int, err error) {
 // log their writes for no reason (a new profile's Explorer settings, an
 // app's registrations). Each such key that isn't a hijack point's top has
 // its copy taken off, with those below it. seen are the keys looked at
-// already (nil the first time: all of them are, once); it returns them as
-// they are now, and how many keys it changed.
-func Contain(hive string, seen map[string]bool) (now map[string]bool, changed int, err error) {
-	k, err := registry.OpenKey(registry.USERS, hive, registry.ENUMERATE_SUB_KEYS)
+// already, with the time each was last written then (nil the first time:
+// all of them are looked at, once); it returns them as they are now, and
+// how many keys it changed. A key whose time changed is looked at again:
+// one deleted and made again under the same name between two rounds
+// (Windows does that to a Store app's keys whenever it registers the app
+// again) is a new key, with the rule inherited anew.
+func Contain(hive string, seen map[string]uint64) (now map[string]uint64, changed int, err error) {
+	k, err := registry.OpenKey(registry.USERS, hive, registry.ENUMERATE_SUB_KEYS|registry.QUERY_VALUE)
 	if err != nil {
 		return seen, 0, err
 	}
-	names, err := k.ReadSubKeyNames(-1)
+	tops, err := subKeys(k)
 	k.Close()
 	if err != nil {
 		return seen, 0, err
 	}
-	now = make(map[string]bool, len(names))
+	now = make(map[string]uint64, len(tops))
 	var errs []error
-	for _, name := range names {
-		low := strings.ToLower(name)
-		now[low] = true
-		if seen[low] || HijackTop(name) {
+	for _, t := range tops {
+		low := strings.ToLower(t.name)
+		now[low] = t.written
+		if was, ok := seen[low]; ok && was == t.written || HijackTop(t.name) {
 			continue
 		}
-		ok, e := winsec.StripInheritedKeyAudit(hive+`\`+name, ruleMask)
+		ok, e := winsec.StripInheritedKeyAudit(hive+`\`+t.name, ruleMask)
 		if ok {
 			changed++
 		}
 		if e != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", name, e))
+			errs = append(errs, fmt.Errorf("%s: %w", t.name, e))
 		}
 	}
 	return now, changed, errors.Join(errs...)
+}
+
+type subKey struct {
+	name    string
+	written uint64 // last written (a FILETIME)
+}
+
+// subKeys lists k's keys, each with the time it was last written, without
+// opening any of them.
+func subKeys(k registry.Key) ([]subKey, error) {
+	var out []subKey
+	buf := make([]uint16, 256) // (a key's name is at most 255 characters)
+	for i := uint32(0); ; i++ {
+		n := uint32(len(buf))
+		var ft windows.Filetime
+		err := windows.RegEnumKeyEx(windows.Handle(k), i, &buf[0], &n, nil, nil, nil, &ft)
+		if errors.Is(err, windows.ERROR_NO_MORE_ITEMS) {
+			return out, nil
+		}
+		if err != nil {
+			return out, err
+		}
+		out = append(out, subKey{name: windows.UTF16ToString(buf[:n]), written: uint64(ft.HighDateTime)<<32 | uint64(ft.LowDateTime)})
+	}
 }
 
 // Disarm takes ABA's audit rule off every key it put it on (those of
