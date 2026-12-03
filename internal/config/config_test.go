@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // A config from before setup asked about the traps: both stay off, and its
@@ -72,6 +73,27 @@ func TestFreezeDoneNamesWhatWasFrozenWithIt(t *testing.T) {
 	} {
 		if got := ActionFreeze.Done(detail); got != want {
 			t.Errorf("Done(%q) = %q, want %q", detail, got, want)
+		}
+	}
+}
+
+func TestUpdateDelay(t *testing.T) {
+	day := 24 * time.Hour
+	n := func(i int) *int { return &i }
+	cases := []struct {
+		cfg  *Config
+		want time.Duration
+	}{
+		{nil, DefaultUpdateDelayDays * day},
+		{&Config{}, DefaultUpdateDelayDays * day},
+		{&Config{UpdateDelayDays: n(0)}, 0},
+		{&Config{UpdateDelayDays: n(7)}, 7 * day},
+		{&Config{UpdateDelayDays: n(-4)}, 0},
+		{&Config{UpdateDelayDays: n(999)}, MaxUpdateDelayDays * day},
+	}
+	for i, c := range cases {
+		if got := c.cfg.UpdateDelay(); got != c.want {
+			t.Errorf("case %d: UpdateDelay() = %v, want %v", i, got, c.want)
 		}
 	}
 }

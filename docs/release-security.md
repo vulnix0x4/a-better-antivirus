@@ -12,6 +12,8 @@ survivable if it leaks.
 | `SHA256SUMS*.txt` signed with the ed25519 release key; the public half is compiled into ABA | a swapped file on GitHub's CDN, a mirror, a TLS-intercepting proxy |
 | Versions are in the signed file names; `Newer()` refuses anything not strictly newer | replaying an old signed release, downgrades |
 | Next keys and revoked keys (`update.NextKeys`, `update.RevokedKeys`) | a lost or leaked key being the end of automatic updates |
+| Automatic updates wait (`aba update delay`, 3 days by default) from when a PC first sees a version, release or beta; one taken down meanwhile is never installed | a version made with a stolen CI key or from a taken-over account reaching every PC on day one |
+| Only a backup key (offline) can mark a version urgent, so it skips the wait | a real emergency fix waiting three days, without giving the same shortcut to whoever has the CI key |
 | Every job that can read `ABA_SIGNING_KEY` runs in the `release` environment (Windows, Linux and macOS) | a workflow or job outside the release path reaching the key |
 | No default token permissions in `release.yml`; each job asks for what it needs; checkouts don't keep the token | a step (or a compromised dependency) using the token for more than its job |
 | Third-party actions pinned by full commit SHA, the tag in a comment (Dependabot keeps them current) | a moved or hijacked tag of an action running with the signing key in its environment |
@@ -62,7 +64,10 @@ From that version on, PCs accept releases signed with either key.
 
 ## If the release key leaks
 
-1. **Take the bad version(s) down** at once: delete them on GitHub, so no more PCs install them.
+1. **Take the bad version(s) down** at once: delete them on GitHub, so no more PCs install them. PCs with
+   automatic updates on wait three days from when they first saw a version, so most haven't installed it yet, and
+   a version taken down is never installed. (Unless it was marked urgent: that takes the backup key, which never
+   leaves the maintainer's offline machine.)
 2. **Revoke and rotate**, in one release signed with the next key:
 
    ```go
@@ -81,6 +86,27 @@ From that version on, PCs accept releases signed with either key.
 
 A PC still on a version from before `NextKeys` had a key can only be moved to the new key by hand (reinstalling
 with the updated `install.ps1` or `install.sh`).
+
+## Shipping an urgent fix
+
+Automatic updates wait three days (`aba update delay`) before installing a new version. For a fix that can't
+wait (something being exploited), mark the release urgent: PCs then install it at their next check (once a day,
+an hour or two apart from one PC to the next).
+
+The mark is a second signature, made with the **backup key** on the offline machine, over the release's checksum
+list for each system, bound to the tag. The key CI signs with can't make one (ABA refuses it, and `scripts/sign`
+won't), so a stolen CI key or a taken-over account can't use the shortcut; that is the case the wait is for.
+
+```sh
+# On the offline machine, with the three published checksum lists of the release:
+for l in SHA256SUMS.txt SHA256SUMS-linux.txt SHA256SUMS-macos.txt; do
+  ABA_SIGNING_KEY_FILE=next.key go run ./scripts/sign -urgent vX.Y.Z "$l" "$l.urgent.sig"
+done
+# Then upload the three .urgent.sig files to the release (Edit release → attach files).
+```
+
+A mark covers one version and its lists only: it can't be moved to another release, and re-uploading the
+checksum lists breaks it. Each use brings the backup key out, so keep it for real emergencies.
 
 ## Moving signing off GitHub (a next step)
 

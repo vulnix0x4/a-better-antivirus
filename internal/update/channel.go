@@ -141,6 +141,18 @@ func consistent(r *Release) error {
 	return fmt.Errorf("refusing %s: not a release version", r.Tag)
 }
 
+// Installable reports why channel can't take r now (nil if it can): what
+// Allowed checks, and r having this system's files.
+func Installable(channel string, r *Release) error {
+	if err := Allowed(channel, r); err != nil {
+		return err
+	}
+	if !complete(r) {
+		return fmt.Errorf("%s has no files for this system", r.Tag)
+	}
+	return nil
+}
+
 // offers reports whether channel takes release r.
 func offers(channel string, r *Release) bool {
 	if consistent(r) != nil {

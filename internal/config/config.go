@@ -244,9 +244,17 @@ type Config struct {
 	// UpdateChannel is "beta" to also take pre-releases (betas), a few days
 	// before everyone else; "" (or "stable") for releases only. Both are
 	// signed and checked the same way (package update, docs/beta.md).
-	UpdateChannel string         `json:"updateChannel,omitempty"`
-	InstalledAt   time.Time      `json:"installedAt"`
-	Extra         map[string]any `json:"extra,omitempty"`
+	UpdateChannel string `json:"updateChannel,omitempty"`
+	// UpdateDelayDays is how long this PC must have known about a new
+	// version (release or beta) before automatic updates install it; `aba
+	// update` by hand doesn't wait, nor does a version marked urgent with the
+	// offline backup key. A version made with a stolen key, or from a
+	// taken-over account, is usually noticed and taken down within a day or
+	// two: waiting means it doesn't reach this PC first. Absent:
+	// DefaultUpdateDelayDays.
+	UpdateDelayDays *int           `json:"updateDelayDays,omitempty"`
+	InstalledAt     time.Time      `json:"installedAt"`
+	Extra           map[string]any `json:"extra,omitempty"`
 
 	// ClipboardBait puts a fake wallet address on the clipboard now and then,
 	// while nobody is using the PC, to catch clippers (package clipbait).
@@ -274,6 +282,24 @@ type Config struct {
 	// up (package weekly), since WeeklySince. Off unless switched on.
 	WeeklySummary bool      `json:"weeklySummary,omitempty"`
 	WeeklySince   time.Time `json:"weeklySince,omitzero"`
+}
+
+// DefaultUpdateDelayDays is the wait (UpdateDelayDays) when the config sets none.
+const DefaultUpdateDelayDays = 3
+
+// MaxUpdateDelayDays caps UpdateDelayDays: a longer wait leaves a PC on an
+// old version for longer than it protects it.
+const MaxUpdateDelayDays = 30
+
+// UpdateDelay is how long this PC must have known about a new version
+// before it's installed automatically (see UpdateDelayDays).
+func (c *Config) UpdateDelay() time.Duration {
+	days := DefaultUpdateDelayDays
+	if c != nil && c.UpdateDelayDays != nil {
+		days = *c.UpdateDelayDays
+	}
+	days = max(0, min(days, MaxUpdateDelayDays))
+	return time.Duration(days) * 24 * time.Hour
 }
 
 // CurrentConfigVersion 2 added AutoUpdate. Configs written by v1 have no

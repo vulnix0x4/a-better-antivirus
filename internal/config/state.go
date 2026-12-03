@@ -175,6 +175,11 @@ type UpdateStatus struct {
 	LastResult string    `json:"lastResult,omitempty"` // human-readable outcome of the last check/apply
 	UpdatedAt  time.Time `json:"updatedAt,omitempty"`
 	UpdatedTo  string    `json:"updatedTo,omitempty"`
+	// Seen is when this PC first saw each version newer than the one it
+	// runs: automatic updates install one only once it has been known here
+	// for Config.UpdateDelay (or it's marked urgent). Versions it no longer
+	// needs are dropped.
+	Seen map[string]time.Time `json:"seen,omitempty"`
 }
 
 type BaitState struct {

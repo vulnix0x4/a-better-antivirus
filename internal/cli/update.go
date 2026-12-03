@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -122,7 +123,7 @@ func updateCmd() *cobra.Command {
 	}
 	c.Flags().BoolVar(&check, "check", false, "only check, don't install")
 	c.Flags().BoolVarP(&yesMode, "yes", "y", yesMode, "don't ask for confirmation")
-	c.AddCommand(updateApplyCmd(), updateAutoCmd(), updateChannelCmd())
+	c.AddCommand(updateApplyCmd(), updateAutoCmd(), updateChannelCmd(), updateDelayCmd())
 	return c
 }
 
@@ -317,4 +318,46 @@ func channelFrom(loadConfig func() (*config.Config, error), loadPublic func() (*
 		return update.Channel(pub.UpdateChannel), nil
 	}
 	return "", exitf("can't tell which update channel this computer is on (stable or beta) without administrator rights: run it as administrator")
+}
+
+// updateDelayCmd sets how many days this PC must have known about a new
+// version before automatic updates install it (config.UpdateDelayDays).
+func updateDelayCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "delay [days]",
+		Short: "How long a new version waits before installing itself",
+		Long: "Automatic updates install a new version (release or beta) only once this PC has known about it\n" +
+			fmt.Sprintf("for this many days (default %d, at most %d, 0 for no wait). A version made with a stolen key or\n", config.DefaultUpdateDelayDays, config.MaxUpdateDelayDays) +
+			"from a taken-over account is usually found and pulled within a day or two; one pulled meanwhile\n" +
+			"is never installed. A version marked urgent with the offline backup key doesn't wait, nor does\n" +
+			"`aba update` by hand.",
+		Example: "  aba update delay\n  aba update delay 7",
+		Args:    cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := requireAdmin(); err != nil {
+				return err
+			}
+			cfg, err := mustConfig()
+			if err != nil {
+				return err
+			}
+			if len(args) == 0 {
+				days := int(cfg.UpdateDelay() / (24 * time.Hour))
+				setDetails(map[string]any{"delayDays": days})
+				fmt.Printf("New versions install themselves %d day(s) after this PC first sees them.  %s\n", days, ui.Hint("Change:", "aba update delay <days>"))
+				return nil
+			}
+			days, err := strconv.Atoi(strings.TrimSpace(args[0]))
+			if err != nil || days < 0 || days > config.MaxUpdateDelayDays {
+				return exitf("give a number of days from 0 to %d", config.MaxUpdateDelayDays)
+			}
+			setDetails(map[string]any{"delayDays": days})
+			cfg.UpdateDelayDays = &days
+			if err := config.SaveConfig(cfg); err != nil {
+				return err
+			}
+			fmt.Printf("%s New versions now wait %d day(s) before installing themselves\n", ui.Good.Render(ui.IconOK), days)
+			return install.Reload()
+		},
+	}
 }

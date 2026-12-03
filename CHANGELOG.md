@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+**New versions wait 3 days before installing themselves; urgent fixes don't**
+
+- Automatic updates now install a new version (release or beta) only once your PC has known about it for 3 days.
+  A version made with a stolen key or from a taken-over account is usually found and pulled within a day or two;
+  one pulled meanwhile is never installed. Several versions out in a row don't restart the wait: the newest one
+  that has waited long enough is installed. `aba update delay <days>` changes it (0 to 30); `aba update` by hand
+  never waits.
+- A fix that can't wait is marked urgent and installs at the next check. Only the backup release key, kept offline,
+  can mark a version urgent (`scripts/sign -urgent`), never the key releases are signed with, so whoever stole that
+  key couldn't skip the wait either. How: docs/release-security.md.
+
 **A Mac stealer's fake password window is frozen before you can type in it (macOS)**
 
 - Atomic (AMOS), Poseidon, Odyssey, Banshee and their relatives all start the same way: a window that looks like

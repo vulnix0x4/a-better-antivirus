@@ -346,6 +346,8 @@ When it's on, the service checks GitHub about once a day. A new version is only 
 
 So a swapped release file, a compromised mirror or a proxy can't get code onto your PC. The update swaps the binaries, restarts the service, and **rolls back automatically** if the new version doesn't start. It never downgrades, ignores pre-releases (a PC you switched to the beta channel also takes betas, see below), and never updates in the middle of an incident (while something is frozen or the PC is isolated).
 
+**A new version isn't installed the day it comes out.** It installs itself once your PC has known about it for 3 days (`aba update delay <days>`, 0 to 30; `aba update` by hand doesn't wait). A version made with a stolen key or from a taken-over account is usually found and pulled within a day or two, and one pulled meanwhile is never installed. An urgent fix doesn't wait: it's marked with a second, backup key that never leaves the maintainer's offline machine ([docs/release-security.md](docs/release-security.md#shipping-an-urgent-fix)).
+
 Want new versions a few days early? Turn on **Get new versions early (beta)** in the app's Settings → Updates, or run `aba update channel beta`. Betas are signed and checked exactly like releases, and you move to the release when it's out: see [docs/beta.md](docs/beta.md).
 
 ## Honest limitations

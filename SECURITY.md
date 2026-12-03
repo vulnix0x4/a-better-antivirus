@@ -53,6 +53,9 @@ is a vulnerability:
   environment; the workflow's token gets no permissions by default, and third-party actions are pinned by commit.
 - Besides the current release key, ABA trusts a backup key (`update.NextKeys`, made ahead of time and kept offline)
   and never a key in `update.RevokedKeys`: a leaked key can be rotated out by a release signed with the backup.
+- Automatic updates wait (3 days by default, `aba update delay`) after a PC first sees a new version, release or
+  beta, so one made with a stolen CI key can be taken down before most PCs install it; one taken down is never
+  installed. Only a version marked urgent with the offline backup key skips the wait.
 - Every file in each signed checksum list has a build provenance attestation
   (`gh attestation verify <file> --repo vulnix0x4/a-better-antivirus`).
 

@@ -22,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
 
@@ -93,11 +94,29 @@ type Asset struct {
 }
 
 type Release struct {
-	Tag        string  `json:"tag_name"`
-	Draft      bool    `json:"draft"`
-	Prerelease bool    `json:"prerelease"`
-	HTMLURL    string  `json:"html_url"`
-	Assets     []Asset `json:"assets"`
+	Tag         string    `json:"tag_name"`
+	Draft       bool      `json:"draft"`
+	Prerelease  bool      `json:"prerelease"`
+	HTMLURL     string    `json:"html_url"`
+	PublishedAt time.Time `json:"published_at"`
+	Assets      []Asset   `json:"assets"`
+}
+
+// OldEnough reports whether r has been known for at least delay, and if not,
+// when it will have been. It counts from when this PC first saw r
+// (firstSeen), never from earlier: GitHub's publication date can't be
+// checked from here, and an old release given a new tag keeps its old date.
+// A date later than firstSeen (or no firstSeen) counts from that date.
+func (r *Release) OldEnough(delay time.Duration, firstSeen, now time.Time) (bool, time.Time) {
+	from := r.PublishedAt
+	if from.IsZero() || from.After(now) {
+		from = firstSeen
+	}
+	if !firstSeen.IsZero() && firstSeen.After(from) {
+		from = firstSeen
+	}
+	ready := from.Add(delay)
+	return !now.Before(ready), ready
 }
 
 func (r *Release) asset(name string) (Asset, bool) {
@@ -245,27 +264,79 @@ func Pools(ctx context.Context, tag string) ([]byte, error) {
 	return fetchListed(ctx, r, sums, minertrap.PoolsFileName, maxSmall)
 }
 
-// published fetches release tag and its signed checksum list.
-func published(ctx context.Context, tag string) (*Release, []byte, error) {
+// ByTag fetches published release tag (a release or a beta, never a
+// draft). One taken down since is an error.
+func ByTag(ctx context.Context, tag string) (*Release, error) {
 	if !Updatable(tag) {
-		return nil, nil, fmt.Errorf("%s is not a published version", tag)
+		return nil, fmt.Errorf("%s is not a published version", tag)
 	}
 	b, err := get(ctx, ReleasesAPI+"/tags/"+url.PathEscape(tag), maxSmall)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	var r Release
 	if err := json.Unmarshal(b, &r); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if r.Tag != tag || consistent(&r) != nil {
-		return nil, nil, fmt.Errorf("no published release %s", tag)
+		return nil, fmt.Errorf("no published release %s", tag)
 	}
-	sums, err := signedSums(ctx, &r)
+	return &r, nil
+}
+
+// published fetches release tag and its signed checksum list.
+func published(ctx context.Context, tag string) (*Release, []byte, error) {
+	r, err := ByTag(ctx, tag)
 	if err != nil {
 		return nil, nil, err
 	}
-	return &r, sums, nil
+	sums, err := signedSums(ctx, r)
+	if err != nil {
+		return nil, nil, err
+	}
+	return r, sums, nil
+}
+
+// maxSeen is how many versions waiting to be installed a PC keeps track of.
+const maxSeen = 20
+
+// Aged keeps track of when this PC first saw each version newer than
+// current (seen, updated in place with latest at now), and lists the ones
+// known here for at least delay, newest first. It also says when the next
+// one will be. Versions no newer than current are forgotten, and at most
+// maxSeen (the newest) are kept.
+func Aged(seen map[string]time.Time, current string, latest *Release, delay time.Duration, now time.Time) (ready []string, next time.Time) {
+	if latest != nil && Newer(current, latest.Tag) {
+		if t, ok := seen[latest.Tag]; !ok || t.After(now) {
+			seen[latest.Tag] = now
+		}
+	}
+	var tags []string
+	for tag := range seen {
+		if !Newer(current, tag) {
+			delete(seen, tag)
+			continue
+		}
+		tags = append(tags, tag)
+	}
+	sort.Slice(tags, func(i, j int) bool { return Newer(tags[j], tags[i]) }) // newest first
+	for _, tag := range tags[min(len(tags), maxSeen):] {
+		delete(seen, tag)
+	}
+	tags = tags[:min(len(tags), maxSeen)]
+	for _, tag := range tags {
+		r := &Release{Tag: tag}
+		if latest != nil && tag == latest.Tag {
+			r = latest
+		}
+		ok, at := r.OldEnough(delay, seen[tag], now)
+		if ok {
+			ready = append(ready, tag)
+		} else if next.IsZero() || at.Before(next) {
+			next = at
+		}
+	}
+	return ready, next
 }
 
 // signedSums fetches the release's checksum list for this system, and

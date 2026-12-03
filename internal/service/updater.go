@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"math/rand/v2"
 	"os/exec"
 	"time"
@@ -115,16 +116,31 @@ func (s *server) checkForUpdate(ctx context.Context) {
 		recordUpdate(rel.Tag, "up to date")
 		return
 	}
-	s.log.Printf("update: %s is available on %s (running %s); downloading", rel.Tag, channel, Version)
-	exe, err := update.Download(ctx, rel, update.Dir(), channel)
+	// Not the day it comes out: a version made with a stolen key or from a
+	// taken-over account is usually found and pulled within a day or two,
+	// and this PC shouldn't be among the first to run it. The newest version
+	// known here for long enough is installed, or the newest one at once if
+	// it's marked urgent with the offline backup key; `aba update` doesn't
+	// wait.
+	s.mu.Lock()
+	delay := s.cfg.UpdateDelay()
+	s.mu.Unlock()
+	inst, err := s.agedRelease(ctx, rel, channel, delay, time.Now())
+	if err != nil {
+		s.log.Printf("update: %v", err)
+		recordUpdate(rel.Tag, "waiting: "+err.Error())
+		return
+	}
+	s.log.Printf("update: %s is available on %s (running %s); downloading", inst.Tag, channel, Version)
+	exe, err := update.Download(ctx, inst, update.Dir(), channel)
 	if err != nil {
 		s.log.Printf("update: %v", err)
 		recordUpdate(rel.Tag, "not installed: "+err.Error())
 		return
 	}
 	update.Cleanup(exe)
-	s.log.Printf("update: %s verified (signature + checksum); handing over to it", rel.Tag)
-	recordUpdate(rel.Tag, "installing "+rel.Tag)
+	s.log.Printf("update: %s verified (signature + checksum); handing over to it", inst.Tag)
+	recordUpdate(rel.Tag, "installing "+inst.Tag)
 
 	// The new binary stops this service, swaps the files and starts itself.
 	// It must outlive us, so it runs detached.
@@ -136,4 +152,70 @@ func (s *server) checkForUpdate(ctx context.Context) {
 		return
 	}
 	cmd.Process.Release()
+}
+
+// agedRelease is what automatic updates install now, newer than this
+// version and offered on channel (latest is the newest the channel offers):
+// latest at once if it's marked urgent (update.Urgent), otherwise the newest
+// version this PC has known about for at least delay. When each was first
+// seen is kept in the state, so a restart doesn't reset the wait. A version
+// taken down since, or no longer offered on this channel, is never
+// installed.
+func (s *server) agedRelease(ctx context.Context, latest *update.Release, channel string, delay time.Duration, now time.Time) (*update.Release, error) {
+	var ready []string
+	var next time.Time
+	err := config.UpdateState(func(st *config.State) error {
+		if st.Update == nil {
+			st.Update = &config.UpdateStatus{}
+		}
+		if st.Update.Seen == nil {
+			st.Update.Seen = map[string]time.Time{}
+		}
+		ready, next = update.Aged(st.Update.Seen, Version, latest, delay, now)
+		return nil
+	})
+	if err != nil {
+		ready, next = nil, time.Time{} // first seen can't be kept: only an urgent version goes ahead
+	}
+	if (len(ready) == 0 || ready[0] != latest.Tag) && update.Urgent(ctx, latest) {
+		if update.Installable(channel, latest) == nil {
+			s.log.Printf("update: %s is marked urgent with the backup release key: not waiting", latest.Tag)
+			return latest, nil
+		}
+	}
+	if err != nil {
+		// Without the state, nothing says how long this PC has known a
+		// version: wait rather than install one seen for the first time.
+		return nil, fmt.Errorf("%s is available, but when it was first seen can't be kept (%v): not installing it yet", latest.Tag, err)
+	}
+	var gone []string
+	defer func() {
+		if len(gone) > 0 {
+			config.UpdateState(func(st *config.State) error {
+				for _, tag := range gone {
+					delete(st.Update.Seen, tag)
+				}
+				return nil
+			})
+		}
+	}()
+	for _, tag := range ready {
+		r := latest
+		if tag != latest.Tag {
+			var err error
+			if r, err = update.ByTag(ctx, tag); err != nil {
+				s.log.Printf("update: %s isn't published any more (%v); not installing it", tag, err)
+				gone = append(gone, tag)
+				continue
+			}
+		}
+		if err := update.Installable(channel, r); err != nil {
+			continue // a beta seen on the beta channel (back on stable now), or not for this system
+		}
+		return r, nil
+	}
+	if next.IsZero() {
+		return nil, fmt.Errorf("%s is available (running %s), but no newer version this PC can take has waited long enough", latest.Tag, Version)
+	}
+	return nil, fmt.Errorf("%s is available (running %s); installs automatically from %s", latest.Tag, Version, next.Format("2006-01-02 15:04"))
 }
