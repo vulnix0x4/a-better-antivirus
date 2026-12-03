@@ -607,6 +607,10 @@ $sw.Stop()
 $legitGot = if (Test-Path $legitOut) { (Get-Item $legitOut).Length } else { 0 }
 Check ($c.ExitCode -eq 0 -and $legitGot -gt 0) "it got the file ($legitGot bytes, curl exit code $($c.ExitCode), paused $($sw.ElapsedMilliseconds) ms in total)"
 Check (-not ((State).frozen | Where-Object { $_.image -like '*legit-curl*' })) 'it was not frozen'
+# Its heads-up comes from the event log, a second or so later: wait for it, or
+# it lands in the next step's "no new alerts" window.
+$legitAlert = AlertFor $c.Id 15
+Check ($legitAlert -and $legitAlert.tier -ne 'critical') "told, not stopped: $($legitAlert.tier)"
 
 Step 'False positive: resume + ignore'
 $s2 = Stealer 'mytool' $desktopBait
