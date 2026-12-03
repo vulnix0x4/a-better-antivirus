@@ -1520,6 +1520,9 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 	if access == "password" {
 		a.Kind = alerts.KindPassword
 	}
+	if access == "elevate" {
+		a.Kind = alerts.KindElevate
+	}
 	if test {
 		a.Kind = alerts.KindTest
 	}
@@ -2134,7 +2137,7 @@ func wantsAutopsy(a *alerts.Alert, v classify.Verdict, frozen []uint32) bool {
 		return false
 	}
 	switch a.Kind {
-	case alerts.KindRead, alerts.KindWrite, alerts.KindDelete, alerts.KindClipper, alerts.KindMiner, alerts.KindPassword, alerts.KindTest:
+	case alerts.KindRead, alerts.KindWrite, alerts.KindDelete, alerts.KindClipper, alerts.KindMiner, alerts.KindPassword, alerts.KindElevate, alerts.KindTest:
 	default:
 		return false
 	}

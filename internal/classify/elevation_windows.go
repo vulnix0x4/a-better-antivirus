@@ -40,14 +40,18 @@ import (
 // administrator; eventvwr.exe and CompMgmtLauncher.exe open their console
 // in mmc.exe; cmstp.exe (Connection Manager's profile installer) runs its
 // own helpers. A Windows program they start that way reading a bait is
-// judged as before.
+// judged as before. Relays are those of its own programs that run the
+// hijacked command for it (sdclt.exe's control.exe opens a folder, which
+// runs the folder command): what they start that isn't a program of
+// Windows' own, or is a script host, was put there.
 var autoElevate = map[string]struct {
 	Via    []string // hijack point IDs (see HijackPoints)
 	Starts []string // its own programs it starts in normal use
+	Relays []string // of those, the ones that run the hijacked command
 }{
 	"fodhelper.exe":        {Via: []string{"ms-settings"}},
 	"computerdefaults.exe": {Via: []string{"ms-settings"}},
-	"sdclt.exe":            {Via: []string{"folder", "exefile"}, Starts: []string{"control.exe", "sdclt.exe"}},
+	"sdclt.exe":            {Via: []string{"folder", "exefile"}, Starts: []string{"control.exe", "sdclt.exe"}, Relays: []string{"control.exe"}},
 	"slui.exe":             {Via: []string{"launcher.systemsettings", "exefile"}, Starts: []string{"slui.exe"}},
 	"changepk.exe":         {Via: []string{"launcher.systemsettings"}},
 	"eventvwr.exe":         {Via: []string{"mscfile"}, Starts: []string{"mmc.exe"}},
@@ -89,7 +93,7 @@ func (c *Classifier) trickIn(image string, pid uint32, chain []procinfo.Ancestor
 		}
 	}
 	var through []string
-	childImg := image
+	childImg, belowImg := image, ""
 	for i, a := range chain {
 		if i >= ancestorWalk || a.Image == "" || !strings.Contains(a.Image, `\`) {
 			break
@@ -102,7 +106,7 @@ func (c *Classifier) trickIn(image string, pid uint32, chain []procinfo.Ancestor
 					"a part of Windows that malware uses to get administrator rights without the prompt (dllhost.exe /Processid:"+surrogateHosts(a.CmdLine)+")")}, true
 			}
 		case autoElevateHost(n) && c.windowsOwn(a.Image):
-			if !c.startsItself(n, childImg) {
+			if !c.startsItself(n, childImg) || c.relayed(n, childImg, belowImg) {
 				return Trick{Route: filepath.Base(a.Image), Why: c.trickWhy(name, filepath.Base(a.Image), through,
 					"a part of Windows that runs as administrator without asking you, which malware tricks into starting its own programs ("+c.hijackedBy(n)+")")}, true
 			}
@@ -111,9 +115,25 @@ func (c *Classifier) trickIn(image string, pid uint32, chain []procinfo.Ancestor
 			return t, true
 		}
 		through = append(through, n)
-		childImg = a.Image
+		childImg, belowImg = a.Image, childImg
 	}
 	return Trick{}, false
+}
+
+// relayed reports whether relay, one of the auto-elevating program n's own
+// programs that runs a hijacked command for it, started child that way:
+// child is a script host, or not a program of Windows' own.
+func (c *Classifier) relayed(n, relay, child string) bool {
+	if child == "" || !strings.Contains(child, `\`) || !strings.Contains(relay, `\`) {
+		return false
+	}
+	rn := strings.ToLower(filepath.Base(relay))
+	for _, r := range autoElevate[n].Relays {
+		if rn == r && c.windowsOwn(relay) {
+			return ScriptHost(filepath.Base(child)) || !c.windowsOwn(child)
+		}
+	}
+	return false
 }
 
 // ancestorWalk is how far up a chain the ways around the prompt are looked

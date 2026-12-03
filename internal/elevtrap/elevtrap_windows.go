@@ -14,17 +14,20 @@ import (
 	"github.com/vulnix0x4/a-better-antivirus/internal/winsec"
 )
 
-// audited are the audit subcategories the traps need on: Registry (who
-// writes at a hijack point: 4657) and Other Object Access Events (a
-// scheduled task was made or deleted: 4698, 4699). (File System failures,
-// for the look-alike folder, are restored with the File System audit
-// setting ABA keeps already.)
+// audited are the audit subcategories the traps need on: Registry
+// successes (who writes at a hijack point: 4657), Other Object Access
+// Events successes (a scheduled task was made or deleted: 4698, 4699) and
+// Handle Manipulation failures (a refused write in the look-alike folder:
+// 4656). (File System failures, also needed for that, are restored with
+// the File System audit setting ABA keeps already.)
 var audited = []struct {
 	guid windows.GUID
 	name string
+	want uint32
 }{
-	{winsec.RegistryAuditGUID, "Registry"},
-	{winsec.OtherObjectAccessGUID, "Other Object Access Events"},
+	{winsec.RegistryAuditGUID, "Registry", winsec.AuditSuccess},
+	{winsec.OtherObjectAccessGUID, "Other Object Access Events", winsec.AuditSuccess},
+	{winsec.HandleManipulationGUID, "Handle Manipulation", winsec.AuditFailure},
 }
 
 // EnsureAudit turns on what the traps need in Windows' audit policy,
@@ -39,7 +42,7 @@ func EnsureAudit(st *Store) (changed []string, err error) {
 			errs = append(errs, fmt.Errorf("%s: %w", a.name, e))
 			continue
 		}
-		if cur&winsec.AuditSuccess != 0 {
+		if cur&a.want != 0 {
 			continue
 		}
 		if _, known := st.Read().Audit[key]; !known {
@@ -50,7 +53,7 @@ func EnsureAudit(st *Store) (changed []string, err error) {
 				s.Audit[key] = cur
 			})
 		}
-		if e := winsec.SetSubcategoryAudit(a.guid, cur|winsec.AuditSuccess); e != nil {
+		if e := winsec.SetSubcategoryAudit(a.guid, cur|a.want); e != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", a.name, e))
 			continue
 		}
@@ -226,6 +229,12 @@ func Remove(h Hit) (bool, error) {
 			return false, ignoreGone(err)
 		}
 		did, err := deleteValue(k, h.Value)
+		// The trick writes an empty DelegateExecute next to its command (so
+		// the command is used, not Explorer's handler). Left behind, it
+		// would break opening folders for this person: it goes too.
+		if s, _, e := k.GetStringValue("DelegateExecute"); err == nil && e == nil && strings.TrimSpace(s) == "" {
+			_, err = deleteValue(k, "DelegateExecute")
+		}
 		k.Close()
 		if err == nil {
 			pruneEmpty(h.Key, len(strings.Split(h.Point.Key, `\`))-1)

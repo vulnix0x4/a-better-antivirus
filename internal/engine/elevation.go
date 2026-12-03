@@ -6,6 +6,7 @@ package engine
 // a trick up.
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -95,7 +96,28 @@ func (e *Engine) TaskMadeBy(pid uint32, createTime int64, image string) (why str
 	if cls == nil || pid == 0 || image == "" {
 		return "", false
 	}
-	return cls.TaskCreator(e.Chain(pid, createTime, image))
+	chain := e.Chain(pid, createTime, image)
+	for _, a := range chain {
+		if e.Ops.IsSelf(a.Image) {
+			return "", false // ABA's own task (its "check" task), made by its setup
+		}
+	}
+	return cls.TaskCreator(chain)
+}
+
+// WindowsFront reports whether image is a part of Windows (where Windows
+// keeps its programs, signed by Microsoft) that doesn't run what it's
+// given: Explorer, a service, the SSH server. A console or reg.exe started
+// from one is the person's (or Windows'), not a program's behind it.
+// Script hosts (mshta, rundll32, wscript…) aren't: malware runs as them.
+func (e *Engine) WindowsFront(image string) bool {
+	e.mu.Lock()
+	cls := e.classifier
+	e.mu.Unlock()
+	if cls == nil || image == "" || !cls.SystemBinary(image) || classify.ScriptHost(filepath.Base(image)) {
+		return false
+	}
+	return classify.OSVendorSigned(e.Ops.Verify(image))
 }
 
 // Chain is the process pid (created at createTime, running image) and what
@@ -164,12 +186,16 @@ func elevateVerdict(el *detect.Elevate) classify.Verdict {
 	return classify.Verdict{Tier: config.TierCritical, Evasion: true, Elevation: el.Point, Reasons: reasons}
 }
 
+// statProgram looks for a command's program on disk (tests replace it).
+var statProgram = os.Stat
+
 // FolderCommandBad judges a command a program made the one that opens
 // folders (the folder hijack point: sdclt.exe runs it as administrator
 // without asking). File managers that replace Explorer put their own
-// program there: signed, and not a script host. Anything else (a script
-// host or a system tool running what it's given, a program nothing vouches
-// for, no program at all) is the trick, and why says what's wrong.
+// program there: a program on disk, not a script host. A script host or a
+// system tool running what it's given, a program that isn't there or no
+// program at all is the trick, and why says what's wrong. An unsigned
+// program is a file manager still (some are), with why saying so.
 func (e *Engine) FolderCommandBad(cmd string) (bad bool, why string) {
 	prog := elevtrap.Program(cmd)
 	if prog == "" {
@@ -185,8 +211,14 @@ func (e *Engine) FolderCommandBad(cmd string) (bad bool, why string) {
 		}
 		return true, "the command names " + name + " without saying where it is"
 	}
+	if _, err := statProgram(prog); err != nil {
+		return true, "the command names " + prog + ", which isn't there"
+	}
 	if sig := e.Ops.Verify(prog); !sig.Valid {
-		return true, name + " isn't signed by anyone Windows vouches for"
+		// Some file managers aren't signed (7-Zip's isn't): told, with
+		// this said, not stopped. A program started through it as
+		// administrator that reads a bait is caught on its own.
+		return false, name + " isn't signed by anyone Windows vouches for"
 	}
 	return false, ""
 }

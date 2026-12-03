@@ -43,6 +43,9 @@ const (
 	// off) or a browser's own protection (App-Bound Encryption off, a file
 	// in its install folder): package defblind.
 	KindDefender = "defender"
+	// KindElevate: a program went around the administrator prompt, at one
+	// of the admin prompt traps (Windows).
+	KindElevate = "elevate"
 )
 
 // StatusNoted is the status of an alert ABA noted quietly: a read by a program
@@ -755,9 +758,10 @@ func Answers(a *Alert, st *config.State) []string {
 		if held {
 			out = append(out, "resume")
 		}
-	case a.Verdict.Host, a.Kind == KindMiner, a.Kind == KindPassword:
+	case a.Verdict.Host, a.Kind == KindMiner, a.Kind == KindPassword, a.Kind == KindElevate:
 		// (Never "trust": what's caught is the system's own osascript or
-		// dscl, doing what a stealer told it to.)
+		// dscl, doing what a stealer told it to; going around the admin
+		// prompt is never trusted from an alert.)
 		if held {
 			out = append(out, "kill", "resume")
 		}
@@ -823,6 +827,18 @@ func Checklist(a *Alert) []string {
 			"Miners come back by themselves. Look in Task Scheduler and in Settings > Apps > Startup for anything you don't recognise, and in the alert for where the program came from.",
 			"What brings a miner (a cracked game, a cheat, a \"free\" tool) often brings a stealer too. From another device, change your important passwords, email first.",
 			"You can report the wallet in the alert to the mining pool it wanted: pools block wallets that malware mines for.",
+			platform.CleanupStep,
+		}
+	} else if a.Kind == KindElevate {
+		// Going around the prompt is the step before the damage: what
+		// ran as administrator can switch protection off and make itself
+		// start again.
+		steps = []string{
+			"Kill the program (Yes in the alert, or `aba kill` with the alert's number) if it's still frozen.",
+			"Something that tries to get administrator rights without asking you usually came with a download (a crack, a cheat, a \"free\" tool): think back to what you ran just before, and delete it.",
+			"It may have made itself start again: look in Task Scheduler and in Settings > Apps > Startup for anything you don't recognise.",
+			"Check that Windows Security is still on (real-time protection, no exclusions you didn't add).",
+			"From another device, change your important passwords, email first, if anything ran as administrator before ABA stopped it.",
 			platform.CleanupStep,
 		}
 	} else if a.Kind == KindPassword {

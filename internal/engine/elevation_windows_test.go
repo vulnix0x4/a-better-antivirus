@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -188,8 +189,12 @@ func TestHijackWriterIsCaught(t *testing.T) {
 			t.Errorf("should say %q: %s", want, why)
 		}
 	}
-	if a.Kind != alerts.KindRead || len(alerts.Answers(a, f.state)) == 0 {
-		t.Errorf("kind %s answers %v", a.Kind, alerts.Answers(a, f.state))
+	// Kill or let go; never "trust it".
+	if ans := strings.Join(alerts.Answers(a, f.state), " "); a.Kind != alerts.KindElevate || !strings.Contains(ans, "kill") || strings.Contains(ans, "trust") {
+		t.Errorf("kind %s answers %v", a.Kind, ans)
+	}
+	if steps := strings.Join(alerts.Checklist(a), " "); !strings.Contains(steps, "Task Scheduler") {
+		t.Errorf("checklist %s", steps)
 	}
 	// Never trusted from the alert (a trick).
 	if r, why := trust.Rule(a); why == "" || r.Path != "" || r.Signer != "" {
@@ -218,13 +223,22 @@ func TestFileManagerAtTheFolderPointIsOnlyTold(t *testing.T) {
 func TestFolderCommandBad(t *testing.T) {
 	e, f := elSetup("balanced")
 	opus := `C:\Program Files\GPSoftware\Directory Opus\dopus.exe`
+	sevenZip := `C:\Program Files\7-Zip\7zFM.exe` // (7-Zip isn't signed)
 	signed(f, opus, "GPSoftware")
+	defer func(s func(string) (os.FileInfo, error)) { statProgram = s }(statProgram)
+	statProgram = func(p string) (os.FileInfo, error) {
+		if p == opus || p == sevenZip {
+			return nil, nil
+		}
+		return nil, os.ErrNotExist
+	}
 	for cmd, want := range map[string]bool{
 		`"` + opus + `" "%1"`:                     false,
+		`"` + sevenZip + `" "%1"`:                 false, // told it isn't signed, not stopped
 		`explorer.exe`:                            false,
 		`cmd.exe /c start C:\u\p.exe`:             true,
 		`powershell -w hidden -enc AAAA`:          true,
-		`C:\Users\bob\AppData\Local\Temp\x\p.exe`: true, // nothing vouches for it
+		`C:\Users\bob\AppData\Local\Temp\x\p.exe`: true, // isn't there
 		`mshta.exe http://example.invalid/x.hta`:  true,
 		`p.exe`:                                   true,
 		``:                                        true,
@@ -233,6 +247,9 @@ func TestFolderCommandBad(t *testing.T) {
 		if bad, why := e.FolderCommandBad(cmd); bad != want || (bad && why == "") {
 			t.Errorf("FolderCommandBad(%q) = %v %q", cmd, bad, why)
 		}
+	}
+	if _, why := e.FolderCommandBad(`"` + sevenZip + `" "%1"`); !strings.Contains(why, "isn't signed") {
+		t.Errorf("an unsigned file manager should be said: %q", why)
 	}
 }
 
@@ -275,5 +292,15 @@ func TestTaskMadeBy(t *testing.T) {
 	f.parents[6100] = []procinfo.Ancestor{{PID: 900, Image: elSvchost, CreateTime: 1}}
 	if why, bad := e.TaskMadeBy(6100, 1, upd); bad {
 		t.Fatalf("Chrome's updater: %q", why)
+	}
+	// ABA's own setup making its "check" task, run from Downloads (seen in
+	// the lab: an unsigned program in a user folder, but ABA itself).
+	own := `C:\Users\bob\Downloads\aba.exe`
+	f.images[6200] = own
+	f.elevated[6200] = true
+	f.images[6300] = schtasks
+	f.parents[6300] = []procinfo.Ancestor{{PID: 6200, Image: own, CreateTime: 1}, {PID: 100, Image: elExplorer, CreateTime: 1}}
+	if why, bad := e.TaskMadeBy(6300, 1, schtasks); bad {
+		t.Fatalf("ABA's own task: %q", why)
 	}
 }

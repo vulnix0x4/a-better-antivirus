@@ -37,7 +37,34 @@ type elevWatch struct {
 	mockPath string
 
 	elevMu    sync.Mutex
-	elevHives map[string]bool // people's registries armed already
+	elevHives map[string]bool      // people's registries armed already
+	elevSeen  map[string]time.Time // trap and program caught at it, when
+}
+
+// elevOnce is how long one program going for one trap again (the trick
+// writes a command and an empty DelegateExecute next to it; a copy into
+// the look-alike folder is several refused opens) is the same alert.
+const elevOnce = time.Minute
+
+// elevFirst reports whether program pid (created at ct) going for trap at
+// at is news, not more of what was just caught.
+func (s *server) elevFirst(trap string, pid uint32, ct int64, at time.Time) bool {
+	s.elevMu.Lock()
+	defer s.elevMu.Unlock()
+	if s.elevSeen == nil {
+		s.elevSeen = map[string]time.Time{}
+	}
+	for k, t := range s.elevSeen {
+		if at.Sub(t) > elevOnce || t.Sub(at) > elevOnce {
+			delete(s.elevSeen, k)
+		}
+	}
+	k := fmt.Sprintf("%s|%d|%d", trap, pid, ct)
+	if _, seen := s.elevSeen[k]; seen {
+		return false
+	}
+	s.elevSeen[k] = at
+	return true
 }
 
 func (s *server) initElevation() {
@@ -127,6 +154,9 @@ func (s *server) heardRegistry(ev *evtlog.Event) {
 		s.elevArm.Set(h.Point.ID, who, ev.Time)
 	}
 	s.log.Printf("admin prompt trap: %s wrote %q into %s (%s); removed=%v warn=%v", who, h.Data, h.Key, h.Value, el.Removed, el.Warn)
+	if !s.elevFirst(h.Point.ID, actor.PID, actor.CreateTime, ev.Time) {
+		return // the same program at the same trap a moment ago: one alert
+	}
 	a := &detect.Access{Time: ev.Time, PID: actor.PID, Image: actor.Image, Path: el.Where, Op: detect.OpElevate,
 		User: evUser(ev), UserID: ev.Data["SubjectUserSid"], Elevate: el}
 	go s.safe("admin prompt trap", func() { s.eng.HandleAccess(a) })
@@ -141,6 +171,9 @@ func (s *server) heardMock(ev *evtlog.Event) {
 	actor, via := s.elevActor(pid, ev.Data["ProcessName"], ev.Time)
 	el := &detect.Elevate{Point: detect.MockFolder, Where: s.mockPath, Data: ev.Data["ObjectName"], Writer: via, Refused: ev.ID == 4656}
 	s.log.Printf("look-alike Windows folder: %s (pid %d) went for %s (refused=%v)", actor.Image, actor.PID, el.Data, el.Refused)
+	if !s.elevFirst(detect.MockFolder, actor.PID, actor.CreateTime, ev.Time) {
+		return
+	}
 	a := &detect.Access{Time: ev.Time, PID: actor.PID, Image: actor.Image, Path: s.mockPath, Op: detect.OpElevate,
 		User: evUser(ev), UserID: ev.Data["SubjectUserSid"], Elevate: el}
 	go s.safe("look-alike folder trap", func() { s.eng.HandleAccess(a) })
@@ -189,7 +222,7 @@ func (s *server) elevActor(pid uint32, name string, at time.Time) (actor procinf
 		if !goBetweens[strings.ToLower(filepath.Base(chain[i].Image))] {
 			break
 		}
-		if i+1 == len(chain) || fronts[strings.ToLower(filepath.Base(chain[i+1].Image))] {
+		if i+1 == len(chain) || fronts[strings.ToLower(filepath.Base(chain[i+1].Image))] || s.eng.WindowsFront(chain[i+1].Image) {
 			break // a go-between the person started: it's the one
 		}
 	}
@@ -304,7 +337,7 @@ func (s *server) elevationHealth(startup bool, add func(name string, ok bool, de
 		add("Admin prompt traps", true, fmt.Sprintf("watching %d people's registry", n))
 	}
 	if len(changed) > 0 && !startup {
-		s.eng.SystemAlert(alerts.KindAuditDisabled, config.TierWarn, "Registry auditing was switched off",
+		s.eng.SystemAlert(alerts.KindAuditDisabled, config.TierWarn, "Windows auditing ABA's traps need was switched off",
 			"Something turned off Windows' "+strings.Join(changed, " and ")+" auditing, which ABA's admin prompt traps need. It has been turned back on. Malware with admin rights does this; so do some 'optimizer' tools.", nil)
 	}
 	switch elevtrap.Mock(s.mockPath) {

@@ -29,6 +29,11 @@ var (
 	// OtherObjectAccessGUID is "Other Object Access Events": 4698 (a
 	// scheduled task was made), 4699 (deleted), 4702 (changed).
 	OtherObjectAccessGUID = windows.GUID{Data1: 0x0CCE9227, Data2: 0x69AE, Data3: 0x11D9, Data4: [8]byte{0xBE, 0xD3, 0x50, 0x50, 0x54, 0x50, 0x30, 0x30}}
+	// HandleManipulationGUID is "Handle Manipulation". Its failures are
+	// what make Windows log a refused file open or create (4656 "Audit
+	// Failure") on an object whose rule logs failures: with "File System"
+	// failures alone, Windows 11 24H2 logs nothing (seen in the lab).
+	HandleManipulationGUID = windows.GUID{Data1: 0x0CCE9223, Data2: 0x69AE, Data3: 0x11D9, Data4: [8]byte{0xBE, 0xD3, 0x50, 0x50, 0x54, 0x50, 0x30, 0x30}}
 )
 
 // EnsureSubcategoryAudit turns on want in a subcategory, keeping what else

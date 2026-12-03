@@ -105,6 +105,14 @@ func TestElevatedByATrick(t *testing.T) {
 		{"a Windows program it started (a hollowed Notepad)", []elNode{{elNotepad, "", false}, {elLauncher, "", true}, {elCmd, "", true}, {elFod, "", true}}, all, nil, nil,
 			config.TierCritical, "fodhelper.exe", "notepad.exe got administrator rights without the prompt"},
 		{"sdclt starting something else", []elNode{{elPython, "", false}, {elSdclt, "", false}}, all, nil, nil, config.TierCritical, "sdclt.exe", "Folder"},
+		// What the folder trick looks like in Windows 11: sdclt.exe opens
+		// its panel (control.exe), which runs the folder command.
+		{"sdclt's panel running the folder command", []elNode{{elPS, "", false}, {elControl, "", false}, {elSdclt, "", false}}, all, nil, nil,
+			config.TierCritical, "sdclt.exe", "(by way of control.exe)"},
+		{"sdclt's panel running a program of its own", []elNode{{elPython, "", false}, {elControl, "", false}, {elSdclt, "", false}}, all, nil, nil,
+			config.TierCritical, "sdclt.exe", "sdclt.exe"},
+		{"what the folder command started after", []elNode{{elNotepad, "", false}, {elCmd, "", false}, {elControl, "", false}, {elSdclt, "", false}}, all, nil, nil,
+			config.TierCritical, "sdclt.exe", "notepad.exe got administrator rights without the prompt"},
 		{"a fake mmc.exe from eventvwr", []elNode{{elFakeMmc, "", false}, {elEventvwr, "", false}}, all, nil, nil, config.TierCritical, "eventvwr.exe", "mscfile"},
 		{"CMSTPLUA starting a Windows program", []elNode{{elNotepad, "", false}, {elDllhost, elCMSTPLUA, true}, {elSvchost, "", false}}, all, nil, nil,
 			config.TierCritical, "CMSTPLUA", "through CMSTPLUA"},
@@ -120,6 +128,7 @@ func TestElevatedByATrick(t *testing.T) {
 			config.TierCritical, "fodhelper.exe", "fodhelper.exe"},
 		{"Event Viewer's own console", []elNode{{elMmc, "", false}, {elEventvwr, "", false}, {elExplorer, "", false}}, all, nil, nil, config.TierWarn, "", "part of Windows"},
 		{"Backup and Restore's own panel", []elNode{{elControl, "", false}, {elSdclt, "", false}}, all, nil, nil, config.TierWarn, "", "part of Windows"},
+		{"Backup and Restore's panel opening a Windows tool", []elNode{{elNotepad, "", false}, {elControl, "", false}, {elSdclt, "", false}}, all, nil, nil, config.TierWarn, "", "part of Windows"},
 		{"Disk Cleanup itself", []elNode{{elCleanmgr, `C:\Windows\system32\cleanmgr.exe /autoclean /d C:`, false}, {elSvchost, "", false}}, all, nil, nil, config.TierWarn, "", "part of Windows"},
 		{"not running as administrator", []elNode{{elNotepad, "", false}, {elFod, "", true}}, map[int]bool{}, nil, nil, config.TierWarn, "", "part of Windows"},
 		{"a fodhelper.exe that isn't Windows'", []elNode{{elNotepad, "", false}, {elFakeFod, "", true}}, all, nil, nil, config.TierWarn, "", "part of Windows"},

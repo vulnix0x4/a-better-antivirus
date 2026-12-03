@@ -266,6 +266,36 @@ func ShowPopup(a *alerts.Alert, cli string) {
 				RunElevated(cli, "resume", a.ID)
 			}
 		}
+	case a.Kind == alerts.KindElevate && frozen:
+		// Going around the admin prompt: never "trust it" (nothing
+		// legitimate does it), only kill or let go.
+		text := body + "\n" + a.ExeName() + " was frozen as it went around the administrator prompt.\n" +
+			"Nothing you install needs to do that. It usually comes with a crack, a cheat or a \"free\" tool.\n\n" +
+			"Kill it?\n" +
+			"Yes = Kill it (recommended)\n" +
+			"No = It's mine: unfreeze it (this time only)\n" +
+			"Cancel = Decide later (it stays frozen)"
+		if isolated {
+			text += "\n\nYour " + platform.PC + " is isolated from the network. When it's safe, run `aba release` as admin."
+		}
+		switch messageBox(title, text, mbYesNoCancel|mbIconError) {
+		case idYes:
+			if cli != "" {
+				RunElevated(cli, "kill", a.ID)
+			}
+		case idNo:
+			if cli != "" {
+				RunElevated(cli, "resume", a.ID)
+			}
+		}
+	case a.Kind == alerts.KindElevate && !isolated:
+		// Told, nothing to answer: a file manager making itself the program
+		// folders open in, or a trick whose program had gone already.
+		icon := uint32(mbIconWarning)
+		if a.Tier == config.TierCritical {
+			icon = mbIconError
+		}
+		messageBox(title, body, mbOK|icon)
 	case a.Kind == alerts.KindPassword:
 		// Said, not stopped (started from a terminal, a coding agent, a
 		// script of yours): nothing to answer.
