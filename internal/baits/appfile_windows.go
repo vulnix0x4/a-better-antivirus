@@ -2,6 +2,7 @@ package baits
 
 import (
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 
@@ -36,9 +37,41 @@ func ReadAppFile(u config.UserInfo, p string, max int64) ([]byte, error) {
 	return b, err
 }
 
-// RewriteAppFile replaces what file p holds with data, the same way.
+// RewriteAppFile replaces what file p holds with data, the same way. A file
+// made read-only (Raid does that to the file it wrote, so it can't simply be
+// written over) is made writable first.
 func RewriteAppFile(u config.UserInfo, p string, data []byte) error {
-	return appFS(u).rewrite(p, data)
+	f := appFS(u)
+	err := f.rewrite(p, data)
+	if err != nil && f.notReadOnly(p) {
+		err = f.rewrite(p, data)
+	}
+	return err
+}
+
+// notReadOnly takes the read-only attribute off file p (reached the same
+// guarded way, with no other name); false if it wasn't read-only or that
+// couldn't be done.
+func (f *bfs) notReadOnly(p string) bool {
+	h, _, err := f.open(p, windows.FILE_READ_ATTRIBUTES|windows.FILE_WRITE_ATTRIBUTES, windows.FILE_OPEN, windows.FILE_NON_DIRECTORY_FILE)
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(h)
+	if !oneName(h) {
+		return false
+	}
+	var bi fileBasicInfo
+	if windows.GetFileInformationByHandleEx(h, windows.FileBasicInfo, (*byte)(unsafe.Pointer(&bi)), uint32(unsafe.Sizeof(bi))) != nil ||
+		bi.FileAttributes&windows.FILE_ATTRIBUTE_READONLY == 0 {
+		return false
+	}
+	bi.FileAttributes &^= windows.FILE_ATTRIBUTE_READONLY
+	if bi.FileAttributes == 0 {
+		bi.FileAttributes = windows.FILE_ATTRIBUTE_NORMAL
+	}
+	bi.CreationTime, bi.LastAccessTime, bi.LastWriteTime, bi.ChangeTime = 0, 0, 0, 0 // (0: left as they are)
+	return windows.SetFileInformationByHandle(h, windows.FileBasicInfo, (*byte)(unsafe.Pointer(&bi)), uint32(unsafe.Sizeof(bi))) == nil
 }
 
 // AppFileChanged is when file p was last written (false: it can't be told

@@ -39,6 +39,13 @@ func RewriteAppFile(u config.UserInfo, p string, data []byte) error {
 		if err == nil {
 			err = newFS(u).rewrite(p, data)
 		}
+		if err != nil && fi != nil && fi.Mode().Perm()&0o200 == 0 {
+			// Made read-only (as Raid does on Windows): theirs, so they
+			// may make it writable again.
+			if os.Chmod(p, fi.Mode().Perm()|0o200) == nil {
+				err = newFS(u).rewrite(p, data)
+			}
+		}
 	}); e != nil {
 		return e
 	}
