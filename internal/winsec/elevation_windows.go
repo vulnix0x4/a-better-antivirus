@@ -7,10 +7,10 @@ package winsec
 //
 // A registry audit rule is set on the key alone (RegSetKeySecurity), never
 // passed on to the keys already below it: your Classes key has thousands,
-// and some (Explorer's folder views) are written all day. One that keys
-// made later inherit is how a key that doesn't exist yet (where a way
-// around the admin prompt writes) is audited the moment it's made, without
-// ABA ever making it.
+// and some (Explorer's folder views) are written all day. One that only
+// the keys made right under a key get (SetKeyAuditChildren) is how a key
+// that doesn't exist yet (where a way around the admin prompt starts) is
+// heard being made under, without ABA ever making it.
 
 import (
 	"errors"
@@ -132,6 +132,22 @@ func HasKeyAudit(path string, mask uint32, inherit bool) (bool, error) {
 // rules: successful uses of mask by anyone are logged. inherit: keys made
 // under it from now on get the rule too (keys already there don't).
 func SetKeyAudit(path string, mask uint32, inherit bool) error {
+	var flags uint32
+	if inherit {
+		flags = windows.CONTAINER_INHERIT_ACE
+	}
+	return setKeyAudit(path, mask, inherit, flags)
+}
+
+// SetKeyAuditChildren adds a rule to HKEY_USERS\path that only the keys
+// made right under it from now on get (not path itself, nor the keys made
+// under those): successful uses of mask on such a key are logged.
+// ClearKeyAudit(path, mask, true) takes it off.
+func SetKeyAuditChildren(path string, mask uint32) error {
+	return setKeyAudit(path, mask, true, windows.CONTAINER_INHERIT_ACE|windows.NO_PROPAGATE_INHERIT_ACE|windows.INHERIT_ONLY_ACE)
+}
+
+func setKeyAudit(path string, mask uint32, inherit bool, flags uint32) error {
 	k, err := openKeySecurity(path)
 	if err != nil {
 		return err
@@ -147,10 +163,6 @@ func SetKeyAudit(path string, mask uint32, inherit bool) error {
 	everyone, err := windows.CreateWellKnownSid(windows.WinWorldSid)
 	if err != nil {
 		return err
-	}
-	var flags uint32
-	if inherit {
-		flags = windows.CONTAINER_INHERIT_ACE
 	}
 	acl, err := windows.ACLFromEntries([]windows.EXPLICIT_ACCESS{{
 		AccessPermissions: windows.ACCESS_MASK(mask),

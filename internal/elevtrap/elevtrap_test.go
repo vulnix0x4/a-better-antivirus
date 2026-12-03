@@ -54,6 +54,52 @@ func TestFromRegistry(t *testing.T) {
 	}
 }
 
+// A key made under a key made right under the person's file types: only a
+// hijack point's top counts, and only ms-settings' and
+// Launcher.SystemSettings' making is the trick on its own.
+func TestTopFromRegistry(t *testing.T) {
+	cases := []struct {
+		object string
+		points int  // hijack points under it, 0 for none
+		sure   bool // making it is the trick on its own
+		root   string
+	}{
+		{`\REGISTRY\USER\` + sid + `_Classes\ms-settings`, 1, true, sid + `_Classes`},
+		{`\REGISTRY\USER\` + sid + `\SOFTWARE\Classes\MS-SETTINGS`, 1, true, sid + `\SOFTWARE\Classes`},
+		{`\REGISTRY\USER\` + sid + `_Classes\Launcher.SystemSettings`, 1, true, sid + `_Classes`},
+		{`\REGISTRY\USER\` + sid + `_Classes\exefile`, 2, false, sid + `_Classes`},
+		{`\REGISTRY\USER\` + sid + `_Classes\Folder`, 1, false, sid + `_Classes`},
+		{`\REGISTRY\USER\` + sid + `_Classes\mscfile`, 1, false, sid + `_Classes`},
+		{`\REGISTRY\USER\` + sid + `_Classes\AppX82a6gwre4fdg3bt635tn5ctqjf8msdd2`, 1, false, sid + `_Classes`},
+		// Not a top: deeper, another key, not a person's, the machine's.
+		{`\REGISTRY\USER\` + sid + `_Classes\ms-settings\Shell`, 0, false, ""},
+		{`\REGISTRY\USER\` + sid + `_Classes\.txt`, 0, false, ""},
+		{`\REGISTRY\USER\` + sid + `_Classes\Local Settings`, 0, false, ""},
+		{`\REGISTRY\USER\` + sid + `\Environment`, 0, false, ""},
+		{`\REGISTRY\USER\S-1-5-18_Classes\ms-settings`, 0, false, ""},
+		{`\REGISTRY\MACHINE\SOFTWARE\Classes\ms-settings`, 0, false, ""},
+		{`\REGISTRY\USER\` + sid + `_Classes`, 0, false, ""},
+	}
+	for _, c := range cases {
+		top, ok := TopFromRegistry(c.object)
+		if ok != (c.points > 0) || len(top.Points) != c.points {
+			t.Errorf("%s: %v %+v", c.object, ok, top)
+			continue
+		}
+		if !ok {
+			continue
+		}
+		if top.Sure() != c.sure || top.Root != c.root || top.SID != sid || !strings.HasSuffix(c.object, top.Key) {
+			t.Errorf("%s: sure %v root %q sid %q key %q", c.object, top.Sure(), top.Root, top.SID, top.Key)
+		}
+		for _, p := range top.Points {
+			if pk := top.PointKey(p); !strings.HasPrefix(pk, c.root+`\`) || !strings.HasSuffix(pk, p.Key) {
+				t.Errorf("%s: point key %q", c.object, pk)
+			}
+		}
+	}
+}
+
 func TestIgnored(t *testing.T) {
 	ms, _ := FromRegistry(`\REGISTRY\USER\`+sid+`_Classes\ms-settings\Shell\Open\command`, "DelegateExecute", "")
 	if Ignored(ms) {

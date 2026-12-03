@@ -155,6 +155,26 @@ func TestElevatedByATrick(t *testing.T) {
 	}
 }
 
+// Where it can't be told, no trick is concluded: what an auto-elevating
+// program started couldn't be read (eventvwr.exe and its console), or is
+// Windows' own from the Windows folder (Backup and Restore's panel opening
+// a folder in Explorer).
+func TestNoTrickWhereItCantBeTold(t *testing.T) {
+	c := elClassifier([]elNode{{elNotepad, "", false}}, nil, nil)
+	if tr, ok := c.trickIn("", 1, []procinfo.Ancestor{{PID: 2, Image: elEventvwr}}); ok {
+		t.Errorf("unknown program started by eventvwr.exe: a trick through %s", tr.Route)
+	}
+	if _, ok := c.trickIn(elFakeMmc, 1, []procinfo.Ancestor{{PID: 2, Image: elEventvwr}}); !ok {
+		t.Error("a fake mmc.exe started by eventvwr.exe: not a trick")
+	}
+	if tr, ok := c.trickIn(elExplorer, 1, []procinfo.Ancestor{{PID: 2, Image: elControl}, {PID: 3, Image: elSdclt}}); ok {
+		t.Errorf("Explorer opened by Backup and Restore's panel: a trick through %s", tr.Route)
+	}
+	if _, ok := c.trickIn(elLauncher, 1, []procinfo.Ancestor{{PID: 2, Image: elControl}, {PID: 3, Image: elSdclt}}); !ok {
+		t.Error("an unsigned program run by Backup and Restore's panel: not a trick")
+	}
+}
+
 // Who wrote the hijack point it went through is named, when ABA saw it.
 func TestElevatedByATrickNamesWhoSetItUp(t *testing.T) {
 	c := elClassifier([]elNode{{elJavaw, "", false}, {elFod, "", true}}, map[int]bool{0: true}, nil)
@@ -225,29 +245,38 @@ func TestStartedByAStealersTask(t *testing.T) {
 
 // Who made a scheduled task: a stealer at work, or anyone else.
 func TestTaskCreator(t *testing.T) {
+	const setup = `C:\Users\Admin\Downloads\AppSetup.exe` // unsigned
 	cases := []struct {
 		name     string
 		chain    []elNode // the creator first
 		elevated map[int]bool
+		highest  bool
 		bad      bool
 		why      string
 	}{
 		{"BigoApp's elevated Java through schtasks", []elNode{{elSchtasks, "", false}, {elJavaw, "", false}, {elDllhost, elCMSTPLUA, true}, {elSvchost, "", false}},
-			map[int]bool{0: true, 1: true}, true, "while it ran as administrator without the prompt (through CMSTPLUA)"},
-		{"an unsigned program in AppData that has exited", []elNode{{elSchtasks, "", true}, {elLauncher, "", true}}, nil, true, "was made by BigoApp.exe (unsigned program running from a user-writable folder"},
-		{"Java started by an unsigned launcher", []elNode{{elSchtasks, "", false}, {elJavaw, "", false}, {elLauncher, "", true}}, nil, true, "was made by javaw.exe (javaw.exe was started by BigoApp.exe"},
-		{"you, in PowerShell", []elNode{{elPS, "", false}, {elExplorer, "", false}}, nil, false, ""},
-		{"you, schtasks in a console", []elNode{{elSchtasks, "", false}, {elCmd, "", false}, {elExplorer, "", false}}, nil, false, ""},
-		{"an installer in Program Files", []elNode{{elSevenZip, "", false}}, nil, false, ""},
-		{"not known", []elNode{{elSchtasks, "", false}, {"", "", false}}, nil, false, ""},
+			map[int]bool{0: true, 1: true}, true, true, "while it ran as administrator without the prompt (through CMSTPLUA)"},
+		{"a stealer that went through fodhelper and has exited", []elNode{{elSchtasks, "", true}, {elLauncher, "", true}, {elFod, "", true}}, nil, true, true,
+			"while it ran as administrator without the prompt (through fodhelper.exe)"},
+		{"an unsigned program in AppData that has exited", []elNode{{elSchtasks, "", true}, {elLauncher, "", true}}, nil, false, true, "was made by BigoApp.exe (unsigned program running from a user-writable folder"},
+		{"Java started by an unsigned launcher", []elNode{{elSchtasks, "", false}, {elJavaw, "", false}, {elLauncher, "", true}}, nil, false, true, "was made by javaw.exe (javaw.exe was started by BigoApp.exe"},
+		{"an unsigned program in Downloads, not as administrator", []elNode{{elSchtasks, "", true}, {setup, "", false}}, nil, false, true, "was made by AppSetup.exe"},
+
+		// Not a stealer at work.
+		{"an unsigned installer from Downloads, administrator through the prompt", []elNode{{elSchtasks, "", true}, {setup, "", false}}, map[int]bool{1: true}, true, false, ""},
+		{"an exited program making a task with the highest rights (an installer)", []elNode{{elSchtasks, "", true}, {setup, "", true}}, nil, true, false, ""},
+		{"you, in PowerShell", []elNode{{elPS, "", false}, {elExplorer, "", false}}, nil, false, false, ""},
+		{"you, schtasks in a console", []elNode{{elSchtasks, "", false}, {elCmd, "", false}, {elExplorer, "", false}}, nil, false, false, ""},
+		{"an installer in Program Files", []elNode{{elSevenZip, "", false}}, nil, false, false, ""},
+		{"not known", []elNode{{elSchtasks, "", false}, {"", "", false}}, nil, false, false, ""},
 	}
 	for _, tc := range cases {
-		c := elClassifier(tc.chain, tc.elevated, nil)
+		c := elClassifier(tc.chain, tc.elevated, map[string]provenance.Result{setup: unsigned})
 		var chain []procinfo.Ancestor
 		for i, n := range tc.chain {
 			chain = append(chain, procinfo.Ancestor{PID: uint32(1000 + 10*i), Image: n.image, CreateTime: int64(100 - i), Exited: n.exited, CmdLine: n.cmd})
 		}
-		why, bad := c.TaskCreator(chain)
+		why, bad := c.TaskCreator(chain, tc.highest)
 		if bad != tc.bad || !strings.Contains(why, tc.why) {
 			t.Errorf("%s: %v %q", tc.name, bad, why)
 		}

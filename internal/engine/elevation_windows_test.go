@@ -281,6 +281,7 @@ func TestFolderCommandBad(t *testing.T) {
 	opus := `C:\Program Files\GPSoftware\Directory Opus\dopus.exe`
 	sevenZip := `C:\Program Files\7-Zip\7zFM.exe` // (7-Zip isn't signed)
 	signed(f, opus, "GPSoftware")
+	vars := map[string]string{"ProgramFiles": `C:\Program Files`, "SystemRoot": `C:\Windows`}
 	defer func(s func(string) (os.FileInfo, error)) { statProgram = s }(statProgram)
 	statProgram = func(p string) (os.FileInfo, error) {
 		if p == opus || p == sevenZip {
@@ -299,12 +300,15 @@ func TestFolderCommandBad(t *testing.T) {
 		`p.exe`:                                   true,
 		``:                                        true,
 		`C:\Windows\System32\rundll32.exe x.dll,Main`: true,
+		// Saved as Windows fills it in (REG_EXPAND_SZ): a program on disk.
+		`"%ProgramFiles%\GPSoftware\Directory Opus\dopus.exe" "%1"`: false,
+		`%NOTWINDOWS%\x\p.exe`: true, // a variable Windows doesn't fill in
 	} {
-		if bad, why := e.FolderCommandBad(cmd); bad != want || (bad && why == "") {
+		if bad, why := e.FolderCommandBad(cmd, vars); bad != want || (bad && why == "") {
 			t.Errorf("FolderCommandBad(%q) = %v %q", cmd, bad, why)
 		}
 	}
-	if _, why := e.FolderCommandBad(`"` + sevenZip + `" "%1"`); !strings.Contains(why, "isn't signed") {
+	if _, why := e.FolderCommandBad(`"`+sevenZip+`" "%1"`, vars); !strings.Contains(why, "isn't signed") {
 		t.Errorf("an unsigned file manager should be said: %q", why)
 	}
 }
@@ -336,7 +340,7 @@ func TestTaskMadeBy(t *testing.T) {
 	f.images[6000] = schtasks
 	f.parents[6000] = []procinfo.Ancestor{{PID: 2900, Image: elStealer, CreateTime: 1}, {PID: 100, Image: elExplorer, CreateTime: 1}}
 	e.Configure(e.cfg, stateWithAll())
-	why, bad := e.TaskMadeBy(6000, 1, schtasks)
+	why, bad := e.TaskMadeBy(6000, 1, schtasks, false)
 	if !bad || !strings.Contains(why, "stealer.exe") {
 		t.Fatalf("a stealer's task: %v %q", bad, why)
 	}
@@ -346,7 +350,7 @@ func TestTaskMadeBy(t *testing.T) {
 	f.images[6100] = upd
 	f.elevated[6100] = true
 	f.parents[6100] = []procinfo.Ancestor{{PID: 900, Image: elSvchost, CreateTime: 1}}
-	if why, bad := e.TaskMadeBy(6100, 1, upd); bad {
+	if why, bad := e.TaskMadeBy(6100, 1, upd, false); bad {
 		t.Fatalf("Chrome's updater: %q", why)
 	}
 	// ABA's own setup making its "check" task, run from Downloads (seen in
@@ -356,7 +360,68 @@ func TestTaskMadeBy(t *testing.T) {
 	f.elevated[6200] = true
 	f.images[6300] = schtasks
 	f.parents[6300] = []procinfo.Ancestor{{PID: 6200, Image: own, CreateTime: 1}, {PID: 100, Image: elExplorer, CreateTime: 1}}
-	if why, bad := e.TaskMadeBy(6300, 1, schtasks); bad {
+	if why, bad := e.TaskMadeBy(6300, 1, schtasks, false); bad {
 		t.Fatalf("ABA's own task: %q", why)
+	}
+	// An unsigned installer from Downloads, run as administrator through
+	// the prompt, making its app's updater task: not on record (its app's
+	// updater would be judged like malware).
+	setup := `C:\Users\bob\Downloads\AppSetup.exe`
+	f.images[6400] = setup
+	f.elevated[6400] = true
+	f.images[6500] = schtasks
+	f.parents[6500] = []procinfo.Ancestor{{PID: 6400, Image: setup, CreateTime: 1}, {PID: 100, Image: elExplorer, CreateTime: 1}}
+	if why, bad := e.TaskMadeBy(6500, 1, schtasks, true); bad {
+		t.Fatalf("an installer's task: %q", why)
+	}
+}
+
+// The program that went around the prompt had exited before Windows'
+// report came, and its PID is the browser's now: the alert is about it,
+// and nothing is done to the browser. What the trick started is frozen
+// still.
+func TestExitedWriterNeverFrozenByItsPID(t *testing.T) {
+	e, f := elSetup("balanced")
+	chrome := `C:\Program Files\Google\Chrome\Application\chrome.exe`
+	signed(f, chrome, "Google LLC")
+	now := time.Now()
+	ft := func(t time.Time) int64 { return t.UnixNano()/100 + 116444736000000000 }
+	f.images[2900] = chrome // the PID, someone else's now
+	f.created = map[uint32]int64{2900: ft(now.Add(time.Second)), 2910: ft(now.Add(300 * time.Millisecond))}
+	f.images[2910] = elStealer
+	f.elevated[2910] = true
+	f.running[elStealer] = []uint32{2910}
+	a := &detect.Access{PID: 2900, Created: ft(now.Add(-time.Minute)), Image: elStealer, Op: detect.OpElevate, Time: now,
+		Path:    `HKCU\Software\Classes\ms-settings\Shell\Open\command`,
+		Elevate: &detect.Elevate{Point: "ms-settings", Where: `HKCU\Software\Classes\ms-settings\Shell\Open\command`, Gone: true}}
+	e.HandleAccess(a)
+	al := only(f)
+	if al == nil || al.Tier != config.TierCritical {
+		t.Fatalf("%+v", al)
+	}
+	if hasPID(f.suspended, 2900) || len(f.killed) != 0 {
+		t.Fatalf("touched the browser that has its PID now: suspended %v killed %v", f.suspended, f.killed)
+	}
+	if !hasPID(f.suspended, 2910) {
+		t.Errorf("the copy the trick started isn't frozen: %v", f.suspended)
+	}
+	if al.Process == nil || !strings.EqualFold(al.Process.Image, elStealer) || !al.Process.Exited {
+		t.Errorf("process %+v: want the stealer, exited", al.Process)
+	}
+	why := strings.Join(al.Verdict.Reasons, " | ")
+	for _, want := range []string{"it made the keys of", "gone again by the time ABA looked"} {
+		if !strings.Contains(why, want) {
+			t.Errorf("should say %q: %s", want, why)
+		}
+	}
+
+	// Known only to have exited (no start time): the same.
+	e, f = elSetup("balanced")
+	f.images[2900] = chrome
+	e.HandleAccess(&detect.Access{PID: 2900, Exited: true, Image: elStealer, Op: detect.OpElevate, Time: now,
+		Path:    `HKCU\Software\Classes\ms-settings\Shell\Open\command`,
+		Elevate: &detect.Elevate{Point: "ms-settings", Where: `HKCU\Software\Classes\ms-settings\Shell\Open\command`, Data: elStealer}})
+	if al := only(f); al == nil || al.Tier != config.TierCritical || hasPID(f.suspended, 2900) {
+		t.Fatalf("%+v suspended %v", al, f.suspended)
 	}
 }

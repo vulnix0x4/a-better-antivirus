@@ -794,7 +794,12 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 		e.waitDecision(oa.PID)
 		return e.ownFreeze(oa.PID)
 	}
-	if !instant {
+	// The watcher said when the process started, and the one with its PID
+	// now isn't it: it has exited, and its PID may be someone else's by now
+	// (the browser's). Judged by what the watcher named; nothing is done to
+	// that PID.
+	gone := !instant && (oa.Exited || (oa.Created != 0 && e.Ops.CreateTime(oa.PID) != oa.Created))
+	if !instant && !gone {
 		e.waitDecision(oa.PID)
 		if claimedNow() {
 			e.mu.Lock()
@@ -1006,7 +1011,7 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 	// at the old path, so that checking "its" signature checks the wrong file.
 	// While it's alive, Windows says which file is really running: go by that.
 	image, startedAs := oa.Image, ""
-	if live, err := e.Ops.ImagePath(oa.PID); err == nil && live != "" {
+	if live, err := e.Ops.ImagePath(oa.PID); !gone && err == nil && live != "" {
 		if strings.Contains(image, `\`) && !paths.Same(paths.Long(live), paths.Long(image)) {
 			startedAs = image
 		}
@@ -1025,6 +1030,9 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 		disguise = d
 	}
 	createTime := e.Ops.CreateTime(oa.PID)
+	if gone {
+		createTime = oa.Created
+	}
 	ref := e.baitRef(baitID)
 	learning := cfg.Learning(now) && !test
 	actionsFor := func(t config.Tier) []config.Action {
@@ -1091,7 +1099,7 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 	}
 	frozen := preFrozen
 	var latency time.Duration
-	canTouch := e.touchable(oa.PID, image)
+	canTouch := !gone && e.touchable(oa.PID, image)
 	// What looks like the genuine browser going through a fake profile isn't
 	// frozen before its signature is known: a browser installed in your own
 	// folders looks like any unsigned program there until then, and if it's
@@ -1342,6 +1350,12 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 		goneFreeze = config.Has(acts, config.ActionFreeze)
 		acts = without(acts, config.ActionFreeze, config.ActionKill, config.ActionBlockProgram)
 	}
+	if gone {
+		// Nothing to end. (Freezing stays: what a way around the prompt
+		// started is frozen below. Its program is still blocked, by the
+		// path the watcher named.)
+		acts = without(acts, config.ActionKill)
+	}
 	// A browser that isn't the one you're using is frozen from its main
 	// process: all of it, whichever of its processes opened the bait.
 	freezeRoot := oa.PID
@@ -1389,7 +1403,7 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 			blockToo[prog] = true
 		}
 	}
-	if len(frozen) > 0 && v.Tier == config.TierCritical && !test {
+	if len(frozen) > 0 && v.Tier == config.TierCritical && !test && !gone {
 		grow := func(root uint32, img string) {
 			if stopHost && hasPID(frozen, root) {
 				// The instant path froze it already, with the browser.
@@ -1562,6 +1576,8 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 				if instant {
 					detail += ", the moment it opened the bait"
 				}
+			case gone:
+				detail += ": " + strings.Join(also, ", ") + " (it had exited itself)"
 			default:
 				if instant {
 					detail += " the moment it opened the bait"
@@ -1571,6 +1587,8 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 				}
 			}
 			a.AddAction(config.ActionFreeze, nil, detail)
+		} else if gone {
+			a.AddAction(config.ActionFreeze, fmt.Errorf("it had already exited"), "")
 		} else if !canTouch {
 			a.AddAction(config.ActionFreeze, fmt.Errorf("refused"), "protected system process")
 		} else {
@@ -1586,7 +1604,11 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 	a.DeliveryMS = received.Sub(oa.Time).Milliseconds()
 
 	// 5. Forensics while frozen.
-	e.Ops.Forensics(oa.PID, a.Process)
+	if gone {
+		a.Process.Exited = true // (and not someone else's process looked into)
+	} else {
+		e.Ops.Forensics(oa.PID, a.Process)
+	}
 	if host != nil && host.gone {
 		a.Process.Exited = true
 	}
@@ -1876,7 +1898,12 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 
 	// The alert is the whole browser instance's, and its starter's: what
 	// any of them does next joins it (see joinHost, noteAfter).
-	members := map[uint32]int64{oa.PID: createTime}
+	members := map[uint32]int64{}
+	if !gone {
+		// (One that had exited: its PID may be someone else's, whose next
+		// bait read is its own alert.)
+		members[oa.PID] = createTime
+	}
 	if hostInst != nil {
 		for _, p := range hostInst.PIDs {
 			if _, ok := members[p]; !ok {

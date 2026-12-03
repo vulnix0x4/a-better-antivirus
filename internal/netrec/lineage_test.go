@@ -256,7 +256,7 @@ func TestStartOf(t *testing.T) {
 
 // What the Task Scheduler (in a service host) starts is told apart from
 // what a program started, for the command lines kept (see keepCommandLine).
-func TestByServiceHost(t *testing.T) {
+func TestServiceHostOf(t *testing.T) {
 	r := New()
 	r.now = func() time.Time { return at(0) }
 	r.Started(800, 600, t0.Add(-time.Hour), `C:\Windows\System32\svchost.exe`)
@@ -265,13 +265,17 @@ func TestByServiceHost(t *testing.T) {
 	r.now = func() time.Time { return at(30) }
 	r.StartedSeq(900, 800, at(5), `C:\Windows\System32\cmd.exe`, 51, 0)
 	r.StartedSeq(901, 100, at(6), `C:\Windows\System32\cmd.exe`, 52, 0)
-	if !r.ByServiceHost(900, at(5)) {
-		t.Error("a task's program: not seen as started by the service host")
+	if host, hs, cl, ok := r.ServiceHostOf(900, at(5)); !ok || host != 800 || !hs.Equal(t0.Add(-time.Hour)) || cl != "" {
+		t.Errorf("a task's program: %d %v %q %v", host, hs, cl, ok)
 	}
-	if r.ByServiceHost(901, at(6)) {
-		t.Error("a program Explorer started: taken for a task's")
+	r.SawCommandLine(800, t0.Add(-time.Hour), `C:\Windows\system32\svchost.exe -k netsvcs -p -s Schedule`)
+	if _, _, cl, _ := r.ServiceHostOf(900, at(5)); !TaskScheduler(cl) {
+		t.Errorf("the service host's command line kept: %q", cl)
 	}
-	if r.ByServiceHost(900, at(9)) {
+	if _, _, _, ok := r.ServiceHostOf(901, at(6)); ok {
+		t.Error("a program Explorer started: taken for a service's")
+	}
+	if _, _, _, ok := r.ServiceHostOf(900, at(9)); ok {
 		t.Error("another process with that PID: taken for it")
 	}
 	// Who had a PID at a moment, after it has exited.
@@ -285,5 +289,22 @@ func TestByServiceHost(t *testing.T) {
 	}
 	if st, _ := r.RunningAt(4242, at(6)); !st.IsZero() {
 		t.Error("a PID never heard of: known")
+	}
+}
+
+// Only the Task Scheduler's service host's children have their command
+// lines kept, not every service's.
+func TestTaskScheduler(t *testing.T) {
+	for cl, want := range map[string]bool{
+		`C:\Windows\system32\svchost.exe -k netsvcs -p -s Schedule`:                     true,
+		`C:\Windows\system32\svchost.exe -k netsvcs -p`:                                 true, // services grouped (little memory)
+		`C:\Windows\system32\svchost.exe -k netsvcs -p -s Winmgmt`:                      false,
+		`C:\Windows\system32\svchost.exe -k DcomLaunch -p`:                              false,
+		`C:\Windows\System32\svchost.exe -k LocalSystemNetworkRestricted -p -s SysMain`: false,
+		``: false,
+	} {
+		if got := TaskScheduler(cl); got != want {
+			t.Errorf("TaskScheduler(%q) = %v", cl, got)
+		}
 	}
 }

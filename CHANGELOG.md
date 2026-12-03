@@ -117,7 +117,8 @@
 - A scheduled task made by a program ABA judges malware, or by one running as administrator through such a trick,
   is remembered (across restarts). What that task starts later and reads a bait is judged like the task's maker:
   BigoApp's Java, started as administrator at every sign-in by the task the app made (#101), is now frozen after a
-  restart too. Tasks made by installers and updaters are never remembered.
+  restart too. Tasks made by installers and updaters, or by any program you ran as administrator through the
+  prompt, are never remembered.
 - In the lab (Windows 11 24H2, Defender off, the prompt at its default setting, Balanced): each of those routes
   had its writer frozen within about a second and its command taken out; where the Windows program still started
   the payload, the payload was frozen the moment it opened a bait. The look-alike folder was refused. BigoApp-style

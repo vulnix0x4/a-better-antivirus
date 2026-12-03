@@ -350,29 +350,53 @@ type started struct {
 // start reports carry no command line, so it's read from the process
 // itself, at once: a handful of programs, a cheap read each.
 //
-// Also what Windows' service host starts (the Task Scheduler's tasks): a
-// task's command line is what ties a program to the task that started it
-// (see classify's byTask), and what Windows' SilentCleanup task ran with
-// %windir% changed under it is a way around the administrator prompt; the
-// program it started is often gone when what that started reads a bait.
+// Also what the Task Scheduler's service host starts (its tasks; not what
+// other services start, which is far more): a task's command line is what
+// ties a program to the task that started it (see classify's byTask), and
+// what Windows' SilentCleanup task ran with %windir% changed under it is a
+// way around the administrator prompt; the program it started is often
+// gone when what that started reads a bait.
 var commandLineOf = map[string]bool{"dllhost.exe": true}
 
 // keepCommandLine reads and keeps the command line of the process pid that
-// started at start, if it's one of commandLineOf, while it's still that
-// process (its creation time is checked after the read: never someone
-// else's that got its PID). One that has exited already is left without.
+// started at start, if it's one of commandLineOf or a task's, while it's
+// still that process (its creation time is checked after the read: never
+// someone else's that got its PID). One that has exited already is left
+// without.
 func keepCommandLine(r *Record, pid uint32, start time.Time, image string) {
-	if !commandLineOf[strings.ToLower(baseName(image))] && !r.ByServiceHost(pid, start) {
-		return
+	if !commandLineOf[strings.ToLower(baseName(image))] {
+		host, hostStart, hostCL, ok := r.ServiceHostOf(pid, start)
+		if !ok {
+			return
+		}
+		if hostCL == "" {
+			// (Read once per service host, the first time it starts
+			// something, and kept.)
+			if hostCL = liveCommandLine(host, hostStart); hostCL == "" {
+				return
+			}
+			r.SawCommandLine(host, hostStart, hostCL)
+		}
+		if !TaskScheduler(hostCL) {
+			return
+		}
 	}
+	if cl := liveCommandLine(pid, start); cl != "" {
+		r.SawCommandLine(pid, start, cl)
+	}
+}
+
+// liveCommandLine is the command line of the process pid that started at
+// start, if it's still that process ("" otherwise).
+func liveCommandLine(pid uint32, start time.Time) string {
 	cl, err := procinfo.CommandLine(pid)
 	if err != nil || cl == "" {
-		return
+		return ""
 	}
 	if ct, err := procinfo.CreateTime(pid); err != nil || !etw.FileTime(ct).Equal(start) {
-		return
+		return ""
 	}
-	r.SawCommandLine(pid, start, cl)
+	return cl
 }
 
 // drivePath turns the kernel's name for a program's file into the one

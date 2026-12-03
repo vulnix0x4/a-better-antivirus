@@ -109,6 +109,12 @@ type Elevate struct {
 	// Warn: only worth telling, not stopping (a file manager making itself
 	// the program folders open in, as Explorer replacements do).
 	Warn bool
+	// Program is the program the command runs, with its %VARIABLES% filled
+	// in as Windows would for the person ("" where it isn't known).
+	Program string
+	// Gone: the keys were made, but what was put there was gone again by
+	// the time ABA looked (malware cleans up once the trick has worked).
+	Gone bool
 }
 
 // MockFolder is Elevate.Point for the look-alike Windows folder
@@ -202,6 +208,10 @@ type Access struct {
 	// started what, and its PID, perhaps someone else's by then, is never
 	// touched.
 	Created int64
+	// Exited: the watcher knows the process had exited already (where it
+	// can't say when it started): its PID may be someone else's by now, and
+	// is never touched.
+	Exited bool
 	// Image is the program's executable as the watcher reported it ("" if it
 	// didn't). While the process is alive the engine asks the operating
 	// system which file is really running, and goes by that.

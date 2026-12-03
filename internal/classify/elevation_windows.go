@@ -106,6 +106,11 @@ func (c *Classifier) trickIn(image string, pid uint32, chain []procinfo.Ancestor
 					"a part of Windows that malware uses to get administrator rights without the prompt (dllhost.exe /Processid:"+surrogateHosts(a.CmdLine)+")")}, true
 			}
 		case autoElevateHost(n) && c.windowsOwn(a.Image):
+			if childImg == "" || !strings.Contains(childImg, `\`) {
+				// What it started isn't known (its file couldn't be read):
+				// nothing is concluded from that.
+				return Trick{}, false
+			}
 			if !c.startsItself(n, childImg) || c.relayed(n, childImg, belowImg) {
 				return Trick{Route: filepath.Base(a.Image), Why: c.trickWhy(name, filepath.Base(a.Image), through,
 					"a part of Windows that runs as administrator without asking you, which malware tricks into starting its own programs ("+c.hijackedBy(n)+")")}, true
@@ -130,10 +135,21 @@ func (c *Classifier) relayed(n, relay, child string) bool {
 	rn := strings.ToLower(filepath.Base(relay))
 	for _, r := range autoElevate[n].Relays {
 		if rn == r && c.windowsOwn(relay) {
-			return ScriptHost(filepath.Base(child)) || !c.windowsOwn(child)
+			return ScriptHost(filepath.Base(child)) || !c.windowsProgram(child)
 		}
 	}
 	return false
+}
+
+// windowsProgram is windowsOwn, and Windows' programs kept in the Windows
+// folder itself (explorer.exe, which Backup and Restore's panel opens
+// folders with).
+func (c *Classifier) windowsProgram(image string) bool {
+	if paths.Same(filepath.Dir(image), c.Env.WinDir) {
+		sig := c.Verify(image)
+		return sig.Valid && osVendor(sig.Signer)
+	}
+	return c.windowsOwn(image)
 }
 
 // ancestorWalk is how far up a chain the ways around the prompt are looked
@@ -282,14 +298,18 @@ func (c *Classifier) byTask(image, name string, pid uint32, sigNote string) (Ver
 }
 
 // TaskCreator judges the program that made a scheduled task, for the
-// task's record (see TaskBorn): what a bait read by it would be, looking
-// past the consoles and schtasks.exe it went through (an administrator's
-// own PowerShell making a task says nothing either way: what started it
-// does). It's a stealer at work if one on the way got its rights by a
-// trick, or the first real program would be critical by itself. chain is
-// the creator and what started it, creator first (Exited where it has: its
-// PID is then not used, it's judged by its file).
-func (c *Classifier) TaskCreator(chain []procinfo.Ancestor) (why string, bad bool) {
+// task's record (see TaskBorn): chain is the creator and what started it,
+// creator first (Exited where it has: its PID is then not used). highest:
+// the task runs with the highest rights there are, which only a program
+// running as administrator may ask for.
+//
+// It's a stealer at work if one on the way got its rights by a trick
+// (looking past the consoles and schtasks.exe it went through). Otherwise
+// the first real program on the way decides: one that would be critical
+// reading a bait by itself (unsigned in your Downloads...), unless it runs
+// as administrator through the prompt, as installers do: an installer
+// making its updater's task isn't a stealer, whatever it is.
+func (c *Classifier) TaskCreator(chain []procinfo.Ancestor, highest bool) (why string, bad bool) {
 	if c.Verify == nil {
 		return "", false
 	}
@@ -298,10 +318,17 @@ func (c *Classifier) TaskCreator(chain []procinfo.Ancestor) (why string, bad boo
 			return "", false
 		}
 		n := strings.ToLower(filepath.Base(a.Image))
+		var t Trick
+		ok := false
 		if !a.Exited {
-			if t, ok := c.ElevatedByTrick(a.PID, a.Image); ok {
-				return "was made by " + filepath.Base(a.Image) + " while it ran as administrator without the prompt (through " + t.Route + ")", true
-			}
+			t, ok = c.ElevatedByTrick(a.PID, a.Image)
+		} else {
+			// (Gone: what started it, as ABA's record has it, says
+			// whether a trick did.)
+			t, ok = c.trickIn(a.Image, 0, chain[i+1:])
+		}
+		if ok {
+			return "was made by " + filepath.Base(a.Image) + " while it ran as administrator without the prompt (through " + t.Route + ")", true
 		}
 		if (goBetweens[n] || n == "schtasks.exe") && c.Env.locate(a.Image, a.PID) == locSystem {
 			continue
@@ -309,6 +336,12 @@ func (c *Classifier) TaskCreator(chain []procinfo.Ancestor) (why string, bad boo
 		pid := a.PID
 		if a.Exited {
 			pid = 0
+		}
+		switch {
+		case pid != 0 && c.Elevated != nil && c.Elevated(pid):
+			return "", false // administrator through the prompt: an installer
+		case pid == 0 && highest:
+			return "", false // (only an administrator's program makes such a task)
 		}
 		v := c.Final(a.Image, pid, Bait{}, c.Verify(a.Image))
 		if v.Ignored || v.Tier != config.TierCritical {

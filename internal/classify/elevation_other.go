@@ -12,7 +12,7 @@ import "github.com/vulnix0x4/a-better-antivirus/internal/procinfo"
 func (c *Classifier) ElevatedByTrick(pid uint32, image string) (Trick, bool) { return Trick{}, false }
 
 // TaskCreator: Windows' scheduled tasks only.
-func (c *Classifier) TaskCreator(chain []procinfo.Ancestor) (string, bool) { return "", false }
+func (c *Classifier) TaskCreator([]procinfo.Ancestor, bool) (string, bool) { return "", false }
 
 func (c *Classifier) byTrick(image string, pid uint32, sigNote string) (Verdict, bool) {
 	return Verdict{}, false

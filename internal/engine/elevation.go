@@ -17,6 +17,7 @@ import (
 	"github.com/vulnix0x4/a-better-antivirus/internal/detect"
 	"github.com/vulnix0x4/a-better-antivirus/internal/elevtrap"
 	"github.com/vulnix0x4/a-better-antivirus/internal/procinfo"
+	"github.com/vulnix0x4/a-better-antivirus/internal/sysenv"
 )
 
 // ElevationTrap is the bait ID of the places in the registry that a way
@@ -91,7 +92,7 @@ func (e *Engine) withCommandLines(chain []procinfo.Ancestor) []procinfo.Ancestor
 // names), for the task's record: see classify's TaskCreator. Where it has
 // exited, ABA's record of process starts says what it was and what
 // started it.
-func (e *Engine) TaskMadeBy(pid uint32, createTime int64, image string) (why string, bad bool) {
+func (e *Engine) TaskMadeBy(pid uint32, createTime int64, image string, highest bool) (why string, bad bool) {
 	e.mu.Lock()
 	cls := e.classifier
 	e.mu.Unlock()
@@ -104,7 +105,7 @@ func (e *Engine) TaskMadeBy(pid uint32, createTime int64, image string) (why str
 			return "", false // ABA's own task (its "check" task), made by its setup
 		}
 	}
-	return cls.TaskCreator(chain)
+	return cls.TaskCreator(chain, highest)
 }
 
 // WindowsFront reports whether image is a part of Windows (where Windows
@@ -164,9 +165,13 @@ func elevateVerdict(el *detect.Elevate) classify.Verdict {
 	} else {
 		h, _ := classify.HijackPointByID(el.Point)
 		hosts := strings.Join(h.Hosts, " and ")
-		if el.Warn {
+		switch {
+		case el.Warn:
 			reasons = append(reasons, "it made itself the program that opens your folders ("+el.Where+"). File managers that replace Explorer do that, and so does malware, to have Windows' backup tool (sdclt.exe) run it as administrator without asking you. If you just installed or set up a file manager, this is it")
-		} else {
+		case el.Gone && el.Data == "":
+			reasons = append(reasons, "it made the keys of "+el.Where+", where "+hosts+" (part of Windows, run as administrator without asking you) look for what to run: a way around the administrator prompt that only malware takes",
+				"what it put there was gone again by the time ABA looked: malware cleans up once the trick has worked")
+		default:
 			reasons = append(reasons, "it wrote a command into "+el.Where+", where "+hosts+" (part of Windows, run as administrator without asking you) look for what to run: a way around the administrator prompt that only malware takes")
 		}
 		if el.Data != "" {
@@ -198,10 +203,20 @@ var statProgram = os.Stat
 // system tool running what it's given, a program that isn't there or no
 // program at all is the trick, and why says what's wrong. An unsigned
 // program is a file manager still (some are), with why saying so.
-func (e *Engine) FolderCommandBad(cmd string) (bad bool, why string) {
+//
+// vars are the %VARIABLES% Windows fills in for the person whose command
+// it is (a command saved as "%ProgramFiles%\..." is a program on disk too).
+func (e *Engine) FolderCommandBad(cmd string, vars map[string]string) (bad bool, why string) {
 	prog := elevtrap.Program(cmd)
 	if prog == "" {
 		return true, "the command names no program"
+	}
+	if strings.Contains(prog, "%") {
+		x, ok := sysenv.Expand(prog, vars)
+		if !ok {
+			return true, "the command names " + prog + ", by a variable that isn't one of Windows' own"
+		}
+		prog = x
 	}
 	name := filepath.Base(prog)
 	if classify.ScriptHost(name) {
@@ -239,7 +254,15 @@ func (e *Engine) trickStarted(oa *detect.Access) (prog string, pids []uint32) {
 	e.mu.Lock()
 	cls := e.classifier
 	e.mu.Unlock()
-	prog = elevtrap.Program(el.Data)
+	prog = el.Program
+	if prog == "" {
+		prog = elevtrap.Program(el.Data)
+	}
+	if prog == "" && el.Gone {
+		// What it put there is gone: malware that cleans up has Windows
+		// start a copy of itself, as Blank Grabber does.
+		prog = oa.Image
+	}
 	if cls == nil || prog == "" || !filepath.IsAbs(prog) || classify.ScriptHost(filepath.Base(prog)) || cls.SystemBinary(prog) || e.Ops.IsSelf(prog) {
 		return prog, nil
 	}

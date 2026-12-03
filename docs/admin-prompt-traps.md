@@ -25,13 +25,25 @@ there is nothing to switch on.
 | Windows checking its own folder by name | a look-alike folder `C:\Windows \` (with a space) | ABA keeps that folder, locked: the attempt is refused and the writer frozen |
 
 - **Who wrote it.** Windows' audit log names the program that wrote the
-  value. ABA puts an audit rule on each signed-in person's file types key
-  that keys made later inherit, so the hijack keys (which don't exist on a
-  clean PC) are watched the moment they're made, without ABA ever making
-  them. When the writer was `reg.exe` or a console, the program that
-  started it is the one caught, unless that's a part of Windows that
-  doesn't run what it's given (Explorer, a service, the SSH server): then
-  it was you, and the console is named.
+  value. The hijack keys don't exist on a clean PC, and ABA never makes
+  them. So each signed-in person's file types key carries a rule that only
+  the keys made right under it get: Windows logs a key made under one of
+  those (event 4663, with the program that made it). When that's a hijack
+  point's top (`ms-settings`, `exefile`, `Folder`…), ABA puts its rule on
+  it and looks at what's there: a command is judged as if its write had
+  been heard. At `ms-settings` and `Launcher.SystemSettings`, nothing has
+  a reason to make those keys for a person, so the program that made them
+  is caught even when what it put there is gone again by the time ABA
+  looks (Blank Grabber deletes its command half a second after writing
+  it). The other tops are made by installers and apps too: there only a
+  command found counts. Where a hijack path's keys exist already, they
+  carry the rule on values written, and keys made under them get it too.
+  When the writer was `reg.exe` or a console, the program that started it
+  is the one caught, unless that's a part of Windows that doesn't run
+  what it's given (Explorer, a service, the SSH server): then it was you,
+  and the console is named. A program that had exited by then is named,
+  and its programs that the trick started are frozen, but nothing is done
+  to its PID: that may be someone else's by then.
 - **Nothing legitimate writes there**, except at the folder point. The
   alert is critical whatever the program is or whoever signed it, and it
   can't be trusted from the alert.
@@ -77,7 +89,9 @@ program that task starts and that reads a bait is judged like the task's
 maker, even with the maker long gone: BigoApp's `App_<user>` task, which
 starts its Java as administrator at every sign-in, is frozen. Tasks made by
 installers and updaters (Chrome, Edge, OneDrive, Adobe, game launchers,
-NVIDIA) are never recorded: their makers aren't malware. Nor is ABA's own
+NVIDIA) are never recorded: their makers aren't malware. Nor are tasks made
+by a program you ran as administrator through the prompt (an unsigned
+installer from Downloads making its app's updater task), nor ABA's own
 check task. A record stays until its task is deleted (event 4699), so it
 outlives a reinstall of ABA on purpose: the task it describes is still
 there.
@@ -139,8 +153,12 @@ above); the lab run below shows it.
   the lab: about 870 registry events in seven minutes of installing Chrome,
   Git, VLC, Steam, 7-Zip and VS Code, and about 4 seconds of ABA's CPU
   time in all over that round.
-- An audit rule on each signed-in person's `HKCU\Software\Classes` and
-  `HKCU\Environment` keys (and the parts of the hijack paths that exist).
+- Audit rules in each signed-in person's registry: on `HKCU\Environment`;
+  on the parts of the hijack paths that exist (and the keys made under
+  those); and on `HKCU\Software\Classes` one that only the keys made right
+  under it from then on get, logging a key made under one of those (an
+  installer registering a file type makes a few such events). Nothing
+  Explorer writes all day (its folder views) is logged.
   Removed on uninstall for everyone signed in; for someone not signed in
   then, it stays in their registry file, logging nothing once the audit
   policy is back.
@@ -154,6 +172,11 @@ above); the lab run below shows it.
 - A key renamed into place (made elsewhere, renamed to `ms-settings`) isn't
   audited until the next health check (every 5 minutes) puts the rule on
   it.
+- A command written at `exefile`, `mscfile`, `Folder` or the Store's key,
+  where those keys didn't exist, and deleted again before ABA looks (about
+  a second) isn't caught there: making those keys isn't the trick on its
+  own. What it started as administrator is still caught when it opens a
+  bait.
 - A task made through Windows' WMI interface (PowerShell's
   `Register-ScheduledTask`) names WMI's host as its maker, not the program
   behind it: such a task isn't recorded.
