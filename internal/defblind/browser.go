@@ -26,14 +26,20 @@ func IsProgram(path string) bool {
 }
 
 // Vouched reports whether sig is one the browser's install folder holds:
-// valid, by the browser's maker or by Microsoft (Chrome ships Microsoft's
-// own d3dcompiler_47.dll, Edge is Microsoft's).
+// valid, by the browser's maker, by Microsoft (Chrome ships Microsoft's
+// own d3dcompiler_47.dll, Edge is Microsoft's) or by another maker whose
+// program the browser ships (Also: Edge ships Google's Widevine).
 func (b Browser) Vouched(sig provenance.Result) bool {
 	if !sig.Valid {
 		return false
 	}
 	s := strings.ToLower(sig.Signer)
-	return strings.Contains(s, strings.ToLower(b.Signer)) || strings.Contains(s, "microsoft")
+	for _, m := range append([]string{b.Signer, "microsoft"}, b.Also...) {
+		if strings.Contains(s, strings.ToLower(m)) {
+			return true
+		}
+	}
+	return false
 }
 
 // BrowserFile is the change for file, found in browser b's install folder

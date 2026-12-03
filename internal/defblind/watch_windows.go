@@ -49,12 +49,17 @@ type Watcher struct {
 	pending map[string]pendingFile        // files changed in them, to look at once they've settled
 	checked map[string]time.Time          // files looked at, by their last change then
 	status  map[string]string             // what's up with each part, for the health check
+	started time.Time                     // when the watch began
 }
 
 type pendingFile struct {
 	browser Browser
-	last    time.Time
-	tries   int
+	// seen is when the folder's notice first named it; last, the latest.
+	seen, last time.Time
+	tries      int
+	// swept: named by no notice, only looked at again with every other
+	// file after the notices overflowed (see sweep).
+	swept bool
 }
 
 // settleFor is how long a file in a browser's folder must go unchanged
@@ -140,6 +145,7 @@ func (w *Watcher) Status() map[string]string {
 func (w *Watcher) Run(ctx context.Context) {
 	w.mu.Lock()
 	w.watched, w.pending, w.checked = map[string]context.CancelFunc{}, map[string]pendingFile{}, map[string]time.Time{}
+	w.started = time.Now()
 	w.mu.Unlock()
 	go w.defenderLoop(ctx)
 	go w.policyLoop(ctx)
@@ -417,7 +423,7 @@ func (w *Watcher) watchDir(ctx context.Context, b Browser, dir string) {
 			name := windows.UTF16ToString(unsafe.Slice((*uint16)(unsafe.Pointer(&raw[off+12])), int(ln)/2))
 			switch action {
 			case windows.FILE_ACTION_ADDED, windows.FILE_ACTION_MODIFIED, windows.FILE_ACTION_RENAMED_NEW_NAME:
-				w.touched(b, filepath.Join(dir, name))
+				w.touched(b, filepath.Join(dir, name), false)
 			}
 			if next == 0 {
 				break
@@ -427,10 +433,16 @@ func (w *Watcher) watchDir(ctx context.Context, b Browser, dir string) {
 	}
 }
 
-func (w *Watcher) touched(b Browser, path string) {
+func (w *Watcher) touched(b Browser, path string, swept bool) {
+	now := time.Now()
 	w.mu.Lock()
-	p := w.pending[path]
-	p.browser, p.last = b, time.Now()
+	p, ok := w.pending[path]
+	if !ok {
+		p.seen, p.swept = now, swept
+	} else if !swept {
+		p.swept = false
+	}
+	p.browser, p.last = b, now
 	w.pending[path] = p
 	w.mu.Unlock()
 }
@@ -440,7 +452,7 @@ func (w *Watcher) touched(b Browser, path string) {
 func (w *Watcher) sweep(b Browser, dir string) {
 	filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
-			w.touched(b, p)
+			w.touched(b, p, true)
 		}
 		return nil
 	})
@@ -473,6 +485,18 @@ func (w *Watcher) settled(now time.Time) {
 		if ok && seen.Equal(fi.ModTime()) {
 			continue
 		}
+		if it.p.swept && fi.ModTime().Before(w.started) {
+			// Found only by the look at everything after the notices
+			// overflowed (an update), and there since before the watch
+			// began: not something written while ABA watched, and no
+			// writer could be named for it. (A program written into the
+			// folder is named by the folder's notice, whatever time its
+			// file says.)
+			w.mu.Lock()
+			w.checked[strings.ToLower(it.path)] = fi.ModTime()
+			w.mu.Unlock()
+			continue
+		}
 		if !IsProgram(it.path) {
 			continue
 		}
@@ -495,7 +519,15 @@ func (w *Watcher) settled(now time.Time) {
 		if it.p.browser.Vouched(sig) {
 			continue
 		}
-		go w.resolve(BrowserFile(it.p.browser, it.path, sig, fi.ModTime()))
+		// When it was written, to name the writer by: when the folder's
+		// notice said so. Its file's time can be far older (an installer
+		// keeps the times of what it unpacks, or moves a folder in whole),
+		// and then no writer would be found, and the file taken out.
+		at := it.p.seen
+		if it.p.swept {
+			at = fi.ModTime()
+		}
+		go w.resolve(BrowserFile(it.p.browser, it.path, sig, at))
 	}
 }
 

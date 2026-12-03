@@ -35,7 +35,9 @@ const abeName = "ApplicationBoundEncryptionEnabled"
 var Browsers = []Browser{
 	{Name: "Chrome", Policy: PoliciesKey + `\Google\Chrome`, Signer: "Google LLC",
 		Dirs: []string{`%ProgramFiles%\Google\Chrome\Application`, `%ProgramFiles(x86)%\Google\Chrome\Application`}},
-	{Name: "Edge", Policy: PoliciesKey + `\Microsoft\Edge`, Signer: "Microsoft Corporation",
+	// (Edge ships Google's Widevine, signed by Google, in its install
+	// folder: WidevineCdm\_platform_specific\<arch>\widevinecdm.dll.)
+	{Name: "Edge", Policy: PoliciesKey + `\Microsoft\Edge`, Signer: "Microsoft Corporation", Also: []string{"Google LLC"},
 		Dirs: []string{`%ProgramFiles(x86)%\Microsoft\Edge\Application`, `%ProgramFiles%\Microsoft\Edge\Application`}},
 	{Name: "Brave", Policy: PoliciesKey + `\BraveSoftware\Brave`, Signer: "Brave Software, Inc.",
 		Dirs: []string{`%ProgramFiles%\BraveSoftware\Brave-Browser\Application`, `%ProgramFiles(x86)%\BraveSoftware\Brave-Browser\Application`}},
@@ -46,7 +48,10 @@ type Browser struct {
 	Name   string
 	Policy string
 	Signer string
-	Dirs   []string
+	// Also are other makers whose signed programs the browser ships in its
+	// install folder.
+	Also []string
+	Dirs []string
 }
 
 // Values are policy values read at one moment: "HKLM\key\name" (as written

@@ -286,6 +286,16 @@ func TestBrowserFolders(t *testing.T) {
 		chromeB.Vouched(provenance.Result{Signed: true, Signer: "Google LLC"}) {
 		t.Error("someone else's, an unsigned or a broken file vouched for")
 	}
+	// Edge ships Google's Widevine (widevinecdm.dll, signed by Google) in
+	// its own folder: an Edge update must not look like a stealer's drop.
+	edgeB, _, _ := BrowserOf(`C:\Program Files (x86)\Microsoft\Edge\Application\158.0.4370.45\WidevineCdm\_platform_specific\win_x64\widevinecdm.dll`, exp)
+	if !edgeB.Vouched(provenance.Result{Signed: true, Valid: true, Signer: "Google LLC"}) ||
+		edgeB.Vouched(provenance.Result{Signed: true, Valid: true, Signer: "Glove Ltd"}) {
+		t.Error("Edge: Google's Widevine not vouched for, or someone else's vouched for")
+	}
+	if chromeB.Vouched(provenance.Result{Signed: true, Valid: true, Signer: "Brave Software, Inc."}) {
+		t.Error("Chrome: another browser maker's file vouched for")
+	}
 	c := BrowserFile(chromeB, `C:\Program Files\Google\Chrome\Application\elevator.exe`, provenance.Result{}, time.Now())
 	if c.Kind != KindBrowserFile || !c.Strong() || c.Browser != "Chrome" || !strings.Contains(c.What, "elevator.exe") {
 		t.Errorf("browser file: %+v", c)
