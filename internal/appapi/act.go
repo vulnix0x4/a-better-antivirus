@@ -95,6 +95,9 @@ const (
 	ActStepUndo      = "step-undo"      // id: alert, arg: a step's ID
 	ActBaitReplant   = "bait-replant"   // id: bait
 	ActWeeklySummary = "weekly-summary" // arg on/off
+	// ABA in the taskbar's corner and its window at sign-in (Windows, docs/tray.md).
+	ActTray          = "tray"            // arg on/off
+	ActOpenAtStartup = "open-at-startup" // arg on/off
 )
 
 var (

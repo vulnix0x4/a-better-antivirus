@@ -586,6 +586,11 @@ func prepareMore(kind, id, arg string, ex Exists) (args []string, stdin []byte, 
 			return nil, nil, fmt.Errorf("%s takes on or off", kind)
 		}
 		return []string{"phone", "weekly", arg}, nil, nil
+	case ActTray, ActOpenAtStartup:
+		if id != "" || (arg != "on" && arg != "off") {
+			return nil, nil, fmt.Errorf("%s takes on or off", kind)
+		}
+		return []string{kind, arg}, nil, nil
 	case ActUninstall:
 		switch {
 		case id != "":

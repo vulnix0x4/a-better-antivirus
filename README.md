@@ -25,7 +25,7 @@ Despite the name, **keep Windows Defender on.** Antivirus tries to stop malware 
 
 <p align="center"><img src="docs/app-frozen.webp" alt="The ABA app after a catch: a big “Frozen.” headline, and the program that opened a fake Discord login shown as a red virus inside a block of ice, with Kill it, Unfreeze once and It's mine" width="800"></p>
 
-ABA comes with a desktop app on Windows, macOS and Linux. It shows your baits on a 3D map, shows each catch as it happens, and lets you kill the program, let it go once or trust it. Everything the `aba` command does is in the app too. [Try it in your browser](https://abetterantivirus.com/#demo) on made-up data.
+ABA comes with a desktop app on Windows, macOS and Linux. It shows your baits on a 3D map, shows each catch as it happens, and lets you kill the program, let it go once or trust it. Everything the `aba` command does is in the app too. [Try it in your browser](https://abetterantivirus.com/#demo) on made-up data. On Windows a small ABA icon by the clock shows at a glance whether you're protected and opens the app; it can be hidden, and the app can open each time you sign in ([details](docs/tray.md)).
 
 <p align="center"><img src="docs/app-home.webp" alt="The app's home screen: Protected, 14 baits armed, shown as glowing gems on a green web" width="395">&nbsp;<img src="docs/app-report.webp" alt="The app's full report on a catch: a timeline of the two seconds that mattered, what to do now, and where the program was sending" width="395"></p>
 
@@ -214,6 +214,8 @@ aba bait list | show <id> | add <path or catalog id> | remove <id> | rename | ca
 aba ignore list | add <pattern> [--signer X] | remove <n>
 aba instant [on|off]
 aba recorder [on|off]
+aba tray [on|off]              Windows: ABA's icon by the clock (on)
+aba open-at-startup [on|off]   Windows: open the app as you sign in (off)
 aba phone test
 aba uninstall [--purge]
 ```
@@ -381,6 +383,7 @@ Want new versions a few days early? Turn on **Get new versions early (beta)** in
 | Firewall filters | WFP provider "A Better Antivirus" (only while responding) | ✓ |
 | Name rules (miner trap on) | Name Resolution Policy Table rules `{ABA0A0A0-…}` under `HKLM\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig`, for mining pools' names only | ✓ (and by `aba miners off`) |
 | Shadow copies (ransomware undo on) | Volume Shadow Copies of the disk holding your folders, ABA's own (listed in its state and its journal `undo\copies.log`); Windows' shadow storage limit raised by ABA's cap (never lowered below what it was) | ✓ ABA's copies deleted; the limit put back unless copies now use the room (then it says so) |
+| Icon by the clock | `aba-app.exe --tray`, started as you by the service when you sign in (no Run key, no scheduled task; `aba tray off` hides it) | ✓ closed by uninstall |
 | Installed apps & Start menu | **A Better Antivirus** entry in Windows' Installed apps and Start menu | ✓ |
 | PATH | adds the program folder | ✓ |
 

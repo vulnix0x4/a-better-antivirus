@@ -42,4 +42,7 @@ It writes the programs' icons (`cmd/*/winres/icon.ico`, `cmd/aba-app/winres/icon
 `internal/install/appicon.png` and `toast-icon.png`), Setup's `aba-setup.ico` and `header-*.png`, the app's
 `frontend/logo.svg` and `logo-big.svg`, and the website's `logo.svg`, `favicon.png` and `apple-touch-icon.png`.
 Then run `go run ./scripts/winres` and `node cmd/aba-app/uitest/site-demo.mjs` (and `go run ./scripts/sitei18n`).
+`node tray.mjs` writes the four icons of ABA's icon by the clock (`cmd/aba-app/winres/tray-*.ico`: the small
+logo, with a red or amber mark, or greyed out; [docs/tray.md](../../docs/tray.md)); `PREVIEW=<folder>` also writes
+PNGs to look at. Run `go run ./scripts/winres` after it too.
 `site/og.jpg` is a picture, not rendered here: its two logos were painted in by hand.

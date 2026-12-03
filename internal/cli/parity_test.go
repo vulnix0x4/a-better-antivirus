@@ -54,6 +54,10 @@ func TestAppCommandsParse(t *testing.T) {
 		{"webhook-delete", id, "2", "2"}, {"bot-report", id, "1", "1"}, {"step-done", id, "0123456789ab", "0123456789ab"},
 		{"step-undo", id, "0123456789ab", "0123456789ab"}, {"bait-replant", "discord", "", "discord"}, {"weekly-summary", "", "on", "on"},
 	}
+	if traySupported { // (hidden where there's no tray: the app doesn't offer them there)
+		cases = append(cases, struct{ kind, id, arg, wantArg string }{"tray", "", "off", "off"},
+			struct{ kind, id, arg, wantArg string }{"open-at-startup", "", "on", "on"})
+	}
 	for _, c := range cases {
 		inv, err := appapi.Prepare(c.kind, c.id, c.arg, ex)
 		if err != nil {

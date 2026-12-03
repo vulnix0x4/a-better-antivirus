@@ -312,6 +312,10 @@ The rest of `aba configure` (PARITY.md has every step):
   me). `actions[]` {id, says}: the ones a custom response may use. Setup
   lets you choose `warn` ("suspicious") and `critical`.
 - `cleanRecent`: baits are kept out of Windows' Recent files.
+- `tray` {supported, on, openAtStartup}: ABA's icon in the taskbar's corner
+  (on unless switched off: Act `tray`) and its window as someone signs in
+  (off unless switched on: Act `open-at-startup`). Only where `supported`
+  (Windows; docs/tray.md).
 - `canary` {on, email, tokens[] {kind `aws_keys|web`, bait, label}}.
 - `phone`: {on, via `ntfy|discord|pushover|email`, describe ("ntfy
   (https://ntfy.sh/********cd)"), minTier `info|warn|critical`, and for the
@@ -421,6 +425,8 @@ string holding a JSON object (unknown fields are refused, 8 KB at most).
 | `step-done` `step-undo` | alert | a step's `id` (12 hex) | tick a step of "Do these now" off, or not (`aba alerts done [--undo]`) | `{"step", "done", "doneCount", "total"}` |
 | `bait-replant` | bait | | plant it again with fresh fake content, under the same name (`aba bait replant`); only a bait whose files are all ABA's, as ABA left them | |
 | `weekly-summary` | | `on`/`off` | the weekly phone summary (`aba phone weekly`): only with phone alerts set up | |
+| `tray` | | `on`/`off` | ABA's icon in the taskbar's corner (`aba tray`, Windows): the service starts or ends it in each session | |
+| `open-at-startup` | | `on`/`off` | ABA's window opens as someone signs in (`aba open-at-startup`, Windows), with Windows' administrator prompt | |
 
 `phone-set` takes `{"kind": "ntfy"|"discord"|"pushover"|"email", "minTier"?:
 "info"|"warn"|"critical"}` plus the channel's own object:

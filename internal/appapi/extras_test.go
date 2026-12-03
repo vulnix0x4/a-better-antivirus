@@ -21,6 +21,8 @@ func TestExtrasActs(t *testing.T) {
 		{ActBaitReplant, "discord", "", []string{"bait", "replant", "--json", "--yes", "--", "discord"}},
 		{ActWeeklySummary, "", "on", []string{"phone", "weekly", "on", "--json", "--yes"}},
 		{ActWeeklySummary, "", "off", []string{"phone", "weekly", "off", "--json", "--yes"}},
+		{ActTray, "", "off", []string{"tray", "off", "--json", "--yes"}},
+		{ActOpenAtStartup, "", "on", []string{"open-at-startup", "on", "--json", "--yes"}},
 	}
 	for _, c := range ok {
 		got, err := Command(c.kind, c.id, c.arg, ex)
@@ -37,6 +39,7 @@ func TestExtrasActs(t *testing.T) {
 		{ActStepDone, id, "--undo"}, {ActStepUndo, "20261127-140207-0000", "0a1b2c3d4e5f"},
 		{ActBaitReplant, "chrome", ""}, {ActBaitReplant, "discord", "x"}, {ActBaitReplant, "--all", ""}, {ActBaitReplant, "", ""},
 		{ActWeeklySummary, "", ""}, {ActWeeklySummary, "", "yes"}, {ActWeeklySummary, "x", "on"},
+		{ActTray, "", ""}, {ActTray, "", "--json"}, {ActTray, "x", "on"}, {ActOpenAtStartup, "", "yes"}, {ActOpenAtStartup, "", "on off"},
 	}
 	for _, c := range bad {
 		if got, err := Command(c.kind, c.id, c.arg, ex); err == nil {

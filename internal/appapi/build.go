@@ -37,6 +37,8 @@ type Source struct {
 	// ClipboardSupported and MinersSupported: the traps exist on this system.
 	ClipboardSupported bool
 	MinersSupported    bool
+	// TraySupported: ABA can sit in the taskbar's corner here (Windows).
+	TraySupported bool
 	// Shield is NetShield's files (nil: none).
 	Shield *ShieldData
 	// Updatable: a release build. Newer reports whether tag is newer than

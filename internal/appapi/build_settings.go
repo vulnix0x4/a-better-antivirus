@@ -39,6 +39,7 @@ func (s *Source) moreSettings(out *Settings) {
 	out.Phone = s.phoneView()
 	out.Canary = s.canaryView()
 	out.Undo = s.undoStatus()
+	out.Tray = TrayView{Supported: s.TraySupported, On: cfg.TrayOn(), OpenAtStartup: cfg.OpenAtStartup}
 }
 
 // UndoFacts is ransomware undo as the "What's new" card needs it.

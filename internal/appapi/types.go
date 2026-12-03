@@ -178,6 +178,15 @@ type Switchable struct {
 	Supported bool `json:"supported"`
 }
 
+// TrayView is ABA in the taskbar's corner (On, the icon; on unless
+// switched off) and OpenAtStartup (its window opens as someone signs in;
+// off unless switched on). Supported: this system has them (Windows).
+type TrayView struct {
+	Supported     bool `json:"supported"`
+	On            bool `json:"on"`
+	OpenAtStartup bool `json:"openAtStartup"`
+}
+
 // UpdateView is the version and what the updater last did.
 type UpdateView struct {
 	Version    string     `json:"version"`
@@ -835,6 +844,9 @@ type Settings struct {
 	// Undo is ransomware undo (docs/ransomware-undo.md): its settings, its
 	// copies and any problem, from ABA's files (undo.Status).
 	Undo undo.Status `json:"undo"`
+	// Tray is ABA in the taskbar's corner and its window at sign-in
+	// (Windows, docs/tray.md): Act tray and open-at-startup.
+	Tray TrayView `json:"tray"`
 }
 
 // Responses are the actions per tier (each a config action ID:

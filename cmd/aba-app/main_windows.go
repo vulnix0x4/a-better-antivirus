@@ -56,7 +56,9 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"golang.org/x/sys/windows"
 
+	"github.com/vulnix0x4/a-better-antivirus/internal/alerts"
 	"github.com/vulnix0x4/a-better-antivirus/internal/appsec"
+	"github.com/vulnix0x4/a-better-antivirus/internal/config"
 	"github.com/vulnix0x4/a-better-antivirus/internal/paths"
 	"github.com/vulnix0x4/a-better-antivirus/internal/sysenv"
 	"github.com/vulnix0x4/a-better-antivirus/internal/tour"
@@ -84,7 +86,13 @@ func main() {
 	debugLog := flag.String("debug-log", "", "write start-up steps to this file")
 	elevate := flag.Bool("elevate", false, "ask for administrator rights first (the Start menu's ABA)")
 	fromService := flag.Bool("from-service", false, "started by the service for --alert (it has the popup ready)")
+	trayMode := flag.Bool("tray", false, "ABA's icon in the taskbar's corner (the service starts it at sign-in)")
+	latest := flag.Bool("latest", false, "open on the newest alert (the icon's menu)")
 	flag.Parse()
+	if *trayMode {
+		// A plain Windows icon, no window or page: tray_windows.go.
+		os.Exit(runTray())
+	}
 	elevated := appsec.IsElevated()
 	if elevated && (*debugLog != "" || *selftestOut != "") {
 		*debugLog, *selftestOut = elevatedOutputs(*debugLog, *selftestOut)
@@ -115,12 +123,17 @@ func main() {
 		}
 		a.alert = *alert
 	}
+	a.latest = *latest && a.alert == ""
+	if a.latest && elevated && !*selftest && !*probe {
+		a.alert = latestAlertID()
+		trace("newest alert: %q", a.alert)
+	}
 	a.mode = "locked"
 	if a.elevated {
 		a.mode = "full"
 	}
 	if *elevate && !a.elevated && !a.selftest && !a.probe {
-		err := relaunchElevated(a.alert)
+		err := relaunchElevated(a.alert, a.latest)
 		trace("asked Windows for administrator rights: %v", err)
 		if err == nil {
 			return // the elevated copy takes over
@@ -151,12 +164,15 @@ type App struct {
 	version, mode, alert string
 	elevated             bool
 	selftest, probe      bool
-	fromService          bool
-	selftestOut          string
-	scrubbed             []string
-	runtimeDir, dataDir  string
-	guard                *guard
-	ctx                  context.Context
+	// latest: open on the newest alert (--latest; resolved once elevated:
+	// the alerts are for administrators).
+	latest              bool
+	fromService         bool
+	selftestOut         string
+	scrubbed            []string
+	runtimeDir, dataDir string
+	guard               *guard
+	ctx                 context.Context
 
 	mu       sync.Mutex
 	report   map[string]any
@@ -495,7 +511,7 @@ func (p *API) OpenElevated() string {
 	if a.mode != "locked" {
 		return ""
 	}
-	if err := relaunchElevated(a.alert); err != nil {
+	if err := relaunchElevated(a.alert, a.latest); err != nil {
 		return "Windows didn't start ABA as administrator (" + err.Error() + ")."
 	}
 	go runtime.Quit(a.ctx)
@@ -504,13 +520,38 @@ func (p *API) OpenElevated() string {
 
 // relaunchElevated starts this app again with administrator rights (the UAC
 // prompt), for the alert it was opened for if any. Never with --elevate:
-// the new copy is elevated or never starts.
-func relaunchElevated(alert string) error {
+// the new copy is elevated or never starts. latest: on the newest alert,
+// which the new copy looks up (--latest).
+func relaunchElevated(alert string, latest bool) error {
 	args := []string{}
-	if alert != "" {
+	switch {
+	case alert != "":
 		args = append(args, "--alert", alert)
+	case latest:
+		args = append(args, "--latest")
 	}
 	return appsec.RelaunchElevated(args...)
+}
+
+// latestAlertID is the alert the icon's "latest alert" opens: the newest
+// one waiting for an answer, else the newest that wasn't only noted ("":
+// none). Only an administrator can read the alerts.
+func latestAlertID() string {
+	list, err := alerts.List(alerts.Window)
+	if err != nil {
+		return ""
+	}
+	if st, err := config.LoadState(); err == nil {
+		for _, a := range list {
+			if len(alerts.Answers(a, st)) > 0 {
+				return a.ID
+			}
+		}
+	}
+	if a := alerts.Latest(list); a != nil {
+		return a.ID
+	}
+	return ""
 }
 
 // ProbeCounts: input that reached the page, in --probe mode.

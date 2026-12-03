@@ -134,7 +134,7 @@ func baseState() *config.State {
 
 func source(st *config.State, list ...*alerts.Alert) *Source {
 	return &Source{Version: "v0.10.2", Now: now, Config: baseConfig(), State: st, Alerts: list, ServiceRunning: true,
-		PhoneVia: "ntfy", ClipboardSupported: true, MinersSupported: true, Updatable: true, Shield: shieldData(),
+		PhoneVia: "ntfy", ClipboardSupported: true, MinersSupported: true, TraySupported: true, Updatable: true, Shield: shieldData(),
 		Newer: func(cur, tag string) bool { return tag > cur }, UndoSupported: func() error { return nil }, Activity: activityLog(list)}
 }
 

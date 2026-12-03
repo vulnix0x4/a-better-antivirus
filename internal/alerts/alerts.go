@@ -687,10 +687,17 @@ func Counts() (total, open int) {
 // (see Answers), and how many have their program cut off in st now (see
 // CutOff); both 0 when st is nil.
 func CountsIn(st *config.State) (total, open, waiting, cutOff int) {
+	total, open, waiting, cutOff, _ = Summary(st)
+	return total, open, waiting, cutOff
+}
+
+// Summary is CountsIn and the newest alert that wasn't only noted (see
+// Latest), from one read of the alerts.
+func Summary(st *config.State) (total, open, waiting, cutOff int, latest *Alert) {
 	all, _ := ids()
 	list, _ := List(Window)
 	open, waiting, cutOff = CountsOf(list, st)
-	return len(all), open, waiting, cutOff
+	return len(all), open, waiting, cutOff, Latest(list)
 }
 
 // CountsOf is CountsIn's counts of the alerts in list.
@@ -708,6 +715,18 @@ func CountsOf(list []*Alert, st *config.State) (open, waiting, cutOff int) {
 		}
 	}
 	return open, waiting, cutOff
+}
+
+// Latest is the newest alert in list (newest first, as List gives them)
+// that wasn't only noted: a catch, a warning or ABA's safe test, what the
+// person was told about. nil: none.
+func Latest(list []*Alert) *Alert {
+	for _, a := range list {
+		if a != nil && a.Status != StatusNoted {
+			return a
+		}
+	}
+	return nil
 }
 
 // Answers are the answers alert a waits for, in order (the popup's and the

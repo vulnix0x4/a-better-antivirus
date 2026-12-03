@@ -7,6 +7,21 @@ import (
 	"time"
 )
 
+// The newest alert's time, and whether it was a test or still open, is all
+// the icon in the taskbar's corner reads about alerts: no id, no program.
+func TestPublicLatestAlert(t *testing.T) {
+	at := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
+	p := &Public{Latest: &PublicAlert{Time: at, Test: true, Open: true}}
+	b, _ := json.Marshal(p)
+	var back Public
+	if err := json.Unmarshal(b, &back); err != nil || back.Latest == nil || !back.Latest.Time.Equal(at) || !back.Latest.Test || !back.Latest.Open {
+		t.Fatalf("%s -> %+v %v", b, back.Latest, err)
+	}
+	if b, _ := json.Marshal(&Public{}); strings.Contains(string(b), "latest") || strings.Contains(string(b), "trayOff") {
+		t.Fatalf("empty fields written: %s", b)
+	}
+}
+
 // The summary anyone may read must not give away where the baits are, what
 // they're called, which programs were trusted or what touched what.
 func TestPublicStatusGivesNothingAway(t *testing.T) {

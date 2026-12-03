@@ -4,7 +4,8 @@
 // Recent files, a bait wallet's key), NetShield, Undo (ransomware undo:
 // its copies and settings), Phone alerts, Updates, Upkeep (the health
 // check, letting go of everything, the tour, removing ABA), and Display
-// (the app's theme, language and text size).
+// (the app's theme, language and text size; on Windows also ABA's icon in
+// the taskbar and its window as you sign in).
 //
 // Secrets typed here (phone tokens, the SMTP password) go only to Act
 // 'phone-set', are never shown or put back, and the fields are cleared once
@@ -531,8 +532,18 @@ export function createSettings(app) {
       h('div.dp-row', h('div.dp-l', h('h3', t('disp.theme')), h('p', t('disp.themeText'))), theme.el),
       h('div.dp-row', h('div.dp-l', h('h3', t('disp.language')), h('p', t('disp.languageText'))), langs.el),
       h('div.dp-row', h('div.dp-l', h('h3', t('disp.size')), h('p', t('disp.sizeText'))), zoom.el),
-      dispNote);
+      trayBox, dispNote);
     if (!app.prefsSaved()) fill(dispNote, t('disp.notSaved'));
+  }
+  // ABA in the taskbar's corner and its window as you sign in (Windows: Act tray, open-at-startup).
+  const trayBox = h('div.dp-tray');
+  function drawTray() {
+    const tr = S && S.tray;
+    trayBox.hidden = !(tr && tr.supported);
+    if (trayBox.hidden) { fill(trayBox); return; }
+    fill(trayBox,
+      h('div.dp-row.dp-icon', h('div.dp-l', h('h3', t('disp.tray')), h('p', t('disp.trayText'))), toggle(tr.on, t('disp.trayLabel'), sw('tray', t('disp.trayLabel')))),
+      h('div.dp-row.dp-startup', h('div.dp-l', h('h3', t('disp.startup')), h('p', t('disp.startupText'))), toggle(tr.openAtStartup, t('disp.startupLabel'), sw('open-at-startup', t('disp.startupLabel')))));
   }
   drawDisplay();
 
@@ -577,6 +588,7 @@ export function createSettings(app) {
     drawForm(); preview();
     // updates
     drawUpdates();
+    drawTray();
     if (tab === 'upkeep') drawDoctor();
   }
   drawDoctor();

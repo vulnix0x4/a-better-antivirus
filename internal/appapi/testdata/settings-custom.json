@@ -263,5 +263,10 @@
         5
       ]
     }
+  },
+  "tray": {
+    "supported": true,
+    "on": true,
+    "openAtStartup": false
   }
 }

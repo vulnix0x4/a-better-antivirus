@@ -45,11 +45,27 @@ type Public struct {
 	// Waiting: of the open alerts, how many wait for an answer
 	// (alerts.Answers; a test waits for nothing). Absent before v0.11.
 	Waiting *int `json:"waiting,omitempty"`
+	// Latest is the newest alert that wasn't only noted (a catch, a
+	// warning, ABA's safe test): when, whether it was the test, whether it's
+	// still open. Only that: no name, path or ID. For the icon in the
+	// taskbar's corner (package tray). Absent: none, or a service from
+	// before it.
+	Latest *PublicAlert `json:"latest,omitempty"`
+	// TrayOff: the icon in the taskbar's corner is switched off
+	// (Config.TrayOff): the ones still showing go away.
+	TrayOff bool `json:"trayOff,omitempty"`
+}
+
+// PublicAlert is all Public says about one alert.
+type PublicAlert struct {
+	Time time.Time `json:"time"`
+	Test bool      `json:"test,omitempty"`
+	Open bool      `json:"open,omitempty"`
 }
 
 // MakePublic boils config and state down to what's safe to show.
 func MakePublic(cfg *Config, st *State, version string, alerts, open int) *Public {
-	p := &Public{Version: version, AutoUpdate: cfg.AutoUpdate, UpdateChannel: "stable", Alerts: alerts, OpenAlerts: open}
+	p := &Public{Version: version, AutoUpdate: cfg.AutoUpdate, UpdateChannel: "stable", Alerts: alerts, OpenAlerts: open, TrayOff: cfg.TrayOff}
 	if strings.EqualFold(strings.TrimSpace(cfg.UpdateChannel), "beta") {
 		p.UpdateChannel = "beta"
 	}

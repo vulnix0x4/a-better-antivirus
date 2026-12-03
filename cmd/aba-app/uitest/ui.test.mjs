@@ -598,7 +598,12 @@ test('the scene idles at a capped rate and stops when the window is not in front
   let a = await frames(); await page.waitForTimeout(2000); let b = await frames();
   assert.ok(b - a > 2 && b - a <= 70, `idle: ${b - a} frames in 2 s (cap is 30 a second when idle)`);
   await page.evaluate(() => { document.hasFocus = () => false; });
-  await page.waitForTimeout(600); a = await frames(); await page.waitForTimeout(1500); b = await frames();
+  // A move still under way runs to its end first (busy time is counted in
+  // the scene's own clock, which a slow CI runner makes last longer in real
+  // time): wait for the loop to stop, up to 4 s, then it must stay stopped.
+  a = await frames();
+  for (let i = 0; i < 8; i++) { await page.waitForTimeout(500); const n = await frames(); if (n === a) break; a = n; }
+  await page.waitForTimeout(1500); b = await frames();
   assert.equal(b - a, 0, 'no frames while unfocused');
   await page.evaluate(() => { delete document.hasFocus; window.dispatchEvent(new Event('focus')); });
   await page.waitForTimeout(700);

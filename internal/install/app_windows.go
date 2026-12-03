@@ -274,6 +274,7 @@ func (e appEntry) removeAppShortcut() error {
 // (SpareCallingApp) is left open: it still has to show the canary tokens'
 // links, and it closes itself right after.
 func closeApp() {
+	quitTrays()
 	snap, err := procinfo.Snapshot()
 	if err != nil {
 		return
@@ -292,6 +293,54 @@ func closeApp() {
 		time.Sleep(time.Second)
 	}
 }
+
+// quitTrays asks ABA's icon in the taskbar's corner to go, in every session
+// that has the app running (cmd/aba-app tray_windows.go: its quit event),
+// and gives them a moment: an icon that goes by itself takes itself out of
+// the taskbar, one that's ended stays drawn there until the mouse passes
+// over it. Whatever's left is ended with the rest of the app.
+func quitTrays() {
+	snap, err := procinfo.Snapshot()
+	if err != nil {
+		return
+	}
+	sessions := map[uint32]bool{}
+	for pid := range snap {
+		if img, err := procinfo.ImagePath(pid); err == nil && isApp(img) {
+			var s uint32
+			if windows.ProcessIdToSessionId(pid, &s) == nil {
+				sessions[s] = true
+			}
+		}
+	}
+	var own uint32
+	windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &own)
+	asked := false
+	for s := range sessions {
+		names := []string{fmt.Sprintf(`Session\%d\%s`, s, trayQuitName)}
+		if s == own {
+			names = append(names, `Local\`+trayQuitName)
+		}
+		for _, n := range names {
+			p, _ := windows.UTF16PtrFromString(n)
+			h, err := windows.OpenEvent(windows.EVENT_MODIFY_STATE, false, p)
+			if err != nil {
+				continue
+			}
+			windows.SetEvent(h)
+			windows.CloseHandle(h)
+			asked = true
+			break
+		}
+	}
+	if asked {
+		time.Sleep(1500 * time.Millisecond)
+	}
+}
+
+// trayQuitName is the icon's quit event's name in its session (it makes it:
+// see cmd/aba-app tray_windows.go).
+const trayQuitName = "ABA.Tray.Quit"
 
 // sparedApp is the app that runs this uninstall (0: none), and the account
 // it runs as (its WebView2 profile is the one left to it).

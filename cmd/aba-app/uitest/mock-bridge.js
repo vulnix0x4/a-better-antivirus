@@ -17,6 +17,7 @@
   const catalog = clone(F.catalog), trusted = clone(F.trusted);
   if (Q.has('nophone')) settings.phone = { on: false, via: '', describe: '', minTier: 'warn' };
   if (Q.has('httpntfy')) { settings.phone = { on: true, via: 'ntfy', describe: 'ntfy (http://ntfy.example.com/********cd)', minTier: 'warn', ntfy: { server: 'http://ntfy.example.com', topic: '********cd', hasToken: false }, problem: "alerts aren't sent: the ntfy server has to start with https:// (http:// only works for a server on your own network: localhost, an address like 192.168.x.x or 10.x.x.x, or a name like nas.local)" }; }
+  if ((Q.get('os') || 'windows') !== 'windows') settings.tray.supported = false; // (the icon in the taskbar is Windows only)
   if (Q.has('nolearn')) { settings.learningMatters = false; trusted.learning = { on: false, matters: false }; }
   if (Q.has('nosuggest')) trusted.suggestions = [];
   // The welcome tour after a first install (package tour): ?welcome=1 is a fresh Setup (everything
@@ -176,6 +177,8 @@
       case 'bait-rename': await wait(1400); return { ok: true, message: 'Every bait has new file names.' };
       case 'responses': { await wait(500); let j; try { j = JSON.parse(arg); } catch { break; } settings.responses = { info: [], warn: j.warn || [], critical: j.critical || [] }; settings.preset = 'custom'; snap.preset = { id: 'custom', name: 'Custom', says: 'On a catch: your own response' }; return { ok: true, message: 'Your own response is set.' }; }
       case 'recent': await wait(350); settings.cleanRecent = arg === 'on'; return { ok: true, message: '' };
+      case 'tray': await wait(350); settings.tray.on = arg === 'on'; return { ok: true, message: arg === 'on' ? "ABA's icon is in the taskbar's corner." : "No icon in the taskbar's corner." };
+      case 'open-at-startup': await wait(350); settings.tray.openAtStartup = arg === 'on'; return { ok: true, message: '' };
       case 'phone-set': { await wait(1300); let j; try { j = JSON.parse(arg); } catch { break; } secretsSent.push(arg);
         if (Q.get('failtest') === '1') { phoneOn(j); return { ok: true, message: "Saved, but the test didn't arrive: the server said 401 Unauthorized.", details: { tested: false, testError: '401 Unauthorized' } }; }
         phoneOn(j); return { ok: true, message: 'Saved. A test is on its way to your phone.', details: { tested: true } }; }

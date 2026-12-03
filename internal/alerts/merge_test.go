@@ -7,6 +7,20 @@ import (
 	"github.com/vulnix0x4/a-better-antivirus/internal/config"
 )
 
+// The latest alert (what the icon in the taskbar's corner shows) is the
+// newest one that isn't only a note: a notice never turns the icon red.
+func TestLatestSkipsNotes(t *testing.T) {
+	note := &Alert{ID: "n", Status: StatusNoted}
+	open := &Alert{ID: "o", Status: "open"}
+	done := &Alert{ID: "d", Status: "resolved"}
+	if got := Latest([]*Alert{note, nil, open, done}); got != open {
+		t.Fatalf("got %v", got)
+	}
+	if got := Latest([]*Alert{note}); got != nil {
+		t.Fatalf("notes only: got %v", got)
+	}
+}
+
 // The service's later copy of an alert keeps what the CLI wrote meanwhile.
 func TestMergeKeepsTheCLIsAnswer(t *testing.T) {
 	t0 := time.Now()

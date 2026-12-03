@@ -282,7 +282,20 @@ type Config struct {
 	// up (package weekly), since WeeklySince. Off unless switched on.
 	WeeklySummary bool      `json:"weeklySummary,omitempty"`
 	WeeklySince   time.Time `json:"weeklySince,omitzero"`
+
+	// TrayOff takes ABA out of the taskbar's corner (Windows: the
+	// notification area, see docs/tray.md). The icon is there unless
+	// switched off: a first install and an update from before it both get
+	// it, since a config without the field has it on.
+	TrayOff bool `json:"trayOff,omitempty"`
+	// OpenAtStartup opens ABA's window as someone signs in to Windows (the
+	// usual way: Windows asks for administrator rights). Off unless
+	// switched on.
+	OpenAtStartup bool `json:"openAtStartup,omitempty"`
 }
+
+// TrayOn reports whether ABA shows in the taskbar's corner (see TrayOff).
+func (c *Config) TrayOn() bool { return c != nil && !c.TrayOff }
 
 // CurrentConfigVersion 2 added AutoUpdate. Configs written by v1 have no
 // opinion on updates, so they load with AutoUpdate=false and setup asks.

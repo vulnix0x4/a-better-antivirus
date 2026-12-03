@@ -2,6 +2,18 @@
   "RT_GROUP_ICON": {
     "APP": {
       "0000": "icon.ico"
+    },
+    "TRAY_CAUGHT": {
+      "0000": "tray-caught.ico"
+    },
+    "TRAY_LOOK": {
+      "0000": "tray-look.ico"
+    },
+    "TRAY_OFF": {
+      "0000": "tray-off.ico"
+    },
+    "TRAY_PROTECTED": {
+      "0000": "tray-protected.ico"
     }
   },
   "RT_MANIFEST": {

@@ -27,6 +27,39 @@ func TestOldConfigLeavesTrapsOff(t *testing.T) {
 	}
 }
 
+// ABA's icon in the taskbar's corner is on, and opening ABA at sign-in off,
+// for a new config and for one from before either setting existed (an
+// upgrade): neither field is in the file then. Each one reads back as set.
+func TestTrayDefaults(t *testing.T) {
+	if c := Default(); !c.TrayOn() || c.OpenAtStartup {
+		t.Fatalf("new config: tray %v, open at startup %v", c.TrayOn(), c.OpenAtStartup)
+	}
+	p := filepath.Join(t.TempDir(), "config.json")
+	os.WriteFile(p, []byte(`{"version":5,"preset":"balanced","autoUpdate":true}`), 0o644)
+	c, err := loadConfigFrom(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.TrayOn() || c.OpenAtStartup {
+		t.Fatalf("upgraded config: tray %v, open at startup %v", c.TrayOn(), c.OpenAtStartup)
+	}
+	c.TrayOff, c.OpenAtStartup = true, true
+	if err := writeJSONAtomic(p, c); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := loadConfigFrom(p); c.TrayOn() || !c.OpenAtStartup {
+		t.Fatalf("read back: tray %v, open at startup %v", c.TrayOn(), c.OpenAtStartup)
+	}
+	var none *Config
+	if none.TrayOn() {
+		t.Fatal("no config at all: no icon")
+	}
+	// The icon learns it was hidden from the public status.
+	if p := MakePublic(c, NewState(), "v1", 0, 0); !p.TrayOff {
+		t.Fatal("the public status doesn't say the icon is hidden")
+	}
+}
+
 // "Alert only" has no responses at all. Read back, its empty list must stay
 // empty: decoding it over the defaults merged Balanced's freeze + internet cut
 // for critical readers back in (lab 2026-11-30: Setup /PRESET=alert, and

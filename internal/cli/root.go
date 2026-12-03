@@ -91,7 +91,16 @@ func newRoot() *cobra.Command {
 	}
 	add("main", statusCmd(), alertsCmd(), testCmd(), doctorCmd(), learnCmd())
 	add("respond", trustCmd(), killCmd(), resumeCmd(), releaseCmd(), reportCmd(), reportsCmd(), autopsyCmd(), exportIOCCmd(), iocCmd())
-	add("setup", installCmd(), configureCmd(), updateCmd(), baitCmd(), ignoreCmd(), presetCmd(), instantCmd(), recorderCmd(), clipboardCmd(), minersCmd(), undoCmd(), netshieldCmd(), phoneCmd(), canaryCmd(), recentCmd(), uninstallCmd())
+	add("setup", installCmd(), configureCmd(), updateCmd(), baitCmd(), ignoreCmd(), presetCmd(), instantCmd(), recorderCmd(), clipboardCmd(), minersCmd(), undoCmd(), netshieldCmd(), phoneCmd(), canaryCmd(), recentCmd())
+	for _, c := range trayCmds() {
+		if traySupported {
+			add("setup", c)
+		} else {
+			c.Hidden = true
+			root.AddCommand(c)
+		}
+	}
+	add("setup", uninstallCmd())
 	root.AddCommand(serviceCmd(), notifyCmd(), testReaderCmd(), signedByMicrosoftCmd())
 	root.AddCommand(clipGuardCmds()...)
 	root.AddCommand(minerCmds()...)

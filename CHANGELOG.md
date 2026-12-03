@@ -63,6 +63,19 @@
 - Uninstalling can't delete the baits in Documents while Controlled folder access blocks ABA either: it now says
   so, and that you can delete them in File Explorer.
 
+**ABA by the clock, and an option to open it as you sign in (Windows, #115)**
+
+- A small ABA icon in the taskbar's corner shows at a glance whether you're protected: ABA's logo when all is well,
+  a red mark when something was caught or waits for you, an amber one when something needs a look, greyed out when
+  ABA isn't running. Its tooltip says it in one line. Click it to open ABA; right-click for the latest alert and
+  **Hide this icon**. It's on for new installs and upgrades; Settings › Display or `aba tray off` hides it.
+- **Open ABA as you sign in** (Settings › Display, `aba open-at-startup on`) opens the app each time someone signs
+  in; Windows asks for administrator rights first, as from the Start menu. Off unless you turn it on.
+- The icon is tiny: no web page behind it, it only reads the status summary anyone may read and can do nothing the
+  app's locked view can't. ABA's service starts it as you when you sign in, so there's no startup entry in the
+  registry or a scheduled task, and nothing for the uninstall to clean up. Windows 11 puts it under the `^` arrow
+  at first: drag it out next to the clock. Details: [docs/tray.md](docs/tray.md).
+
 **Java started by a fake app that has already closed, or made administrator without the prompt, is caught too (Windows)**
 
 - Since v0.11.1, Java or Python started by an unsigned program in your folders is frozen the moment it opens a bait.

@@ -182,6 +182,13 @@ func TestCatalogKeysAreUsedAndThere(t *testing.T) {
 		}
 		return nil
 	})
+	// The icon in the taskbar's corner says its words from the same catalogs
+	// (package tray decides, tray_windows.go draws).
+	for _, p := range trayGoSources(t) {
+		b, _ := os.ReadFile(p)
+		src.Write(b)
+		src.WriteByte('\n')
+	}
 	code := src.String()
 	used := map[string]bool{}
 	for _, m := range regexp.MustCompile(`['"\x60]([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9-]+)+)['"\x60]`).FindAllStringSubmatch(code, -1) {
@@ -317,5 +324,64 @@ func TestHomeLearningLineSaysStealersAreStillStopped(t *testing.T) {
 				t.Errorf("%s %s = %q: doesn't end with %q", lang, k, c[k], still)
 			}
 		}
+	}
+}
+
+// trayGoSources are the Go files whose message keys the icon in the
+// taskbar's corner says.
+func trayGoSources(t *testing.T) []string {
+	t.Helper()
+	files, _ := filepath.Glob(filepath.Join("..", "..", "internal", "tray", "*.go"))
+	files = append(files, "tray_windows.go", "tray_words.go")
+	var out []string
+	for _, f := range files {
+		if !strings.HasSuffix(f, "_test.go") {
+			out = append(out, f)
+		}
+	}
+	if len(out) < 3 {
+		t.Fatalf("the tray's sources: %v", out)
+	}
+	return out
+}
+
+// Every message the icon in the taskbar's corner says is in English (so in
+// every language: TestCatalogsHaveEveryMessageInEveryLanguage), and fills
+// in nothing but {n} and {ago} (tray.Msg.Text has no plurals or selects).
+func TestTrayWordsAreThere(t *testing.T) {
+	en := loadCatalog(t, "en")
+	n := 0
+	for _, p := range trayGoSources(t) {
+		b, _ := os.ReadFile(p)
+		for _, m := range regexp.MustCompile(`"((?:tray|ago)\.[A-Za-z.]+)"`).FindAllStringSubmatch(string(b), -1) {
+			n++
+			v, ok := en[m[1]]
+			if !ok {
+				t.Errorf("%s says %q: not in en.js", p, m[1])
+				continue
+			}
+			args, branches, _ := msgArgs(v)
+			for _, a := range args {
+				if a != "n" && a != "ago" {
+					t.Errorf("%s: {%s} isn't filled in by the tray", m[1], a)
+				}
+			}
+			if len(branches) > 0 {
+				t.Errorf("%s: the tray has no plurals or selects: %s", m[1], v)
+			}
+		}
+	}
+	if n < 12 {
+		t.Errorf("only %d of the tray's messages found", n)
+	}
+	// And the built-in catalogs read the way the icon reads them.
+	for _, lang := range catalogLangs {
+		w := newTrayWords(frontendFS(), lang)
+		if got := w.say("tray.open"); got == "" || got == "tray.open" {
+			t.Errorf("%s: tray.open is %q", lang, got)
+		}
+	}
+	if got := newTrayWords(frontendFS(), "de").say("tray.open"); got != "ABA öffnen" {
+		t.Errorf("de tray.open = %q", got)
 	}
 }

@@ -578,3 +578,26 @@ test('the rail has Trusted; every new screen has a name for every control', asyn
   for (const s of ['trusted', 'catalog']) { await o.page.evaluate(n => window.__aba.go(n), s); await o.settle(9, 11); assert.deepEqual(await layout(o.page), [], s); }
   await o.done();
 });
+
+/* ---------------- Display: ABA in the taskbar (Windows) ---------------- */
+test('display: ABA in the taskbar (on) and opening at sign-in (off), Windows only', async () => {
+  const o = await open('home=protected&screen=settings');
+  await o.tab('display');
+  const icon = o.page.locator('.dp-icon .tog'), startup = o.page.locator('.dp-startup .tog');
+  assert.equal(await icon.getAttribute('aria-checked'), 'true', 'the icon is on unless switched off');
+  assert.equal(await startup.getAttribute('aria-checked'), 'false', 'the window at sign-in is off unless switched on');
+  assert.match(await text(o.page, '.dp-icon'), /ABA in the taskbar/);
+  assert.match(await text(o.page, '.dp-startup'), /administrator rights/);
+  assert.equal(await icon.getAttribute('aria-label'), 'ABA’s icon in the taskbar');
+  await icon.click(); await o.page.waitForFunction(() => document.querySelector('.dp-icon .tog').getAttribute('aria-checked') === 'false');
+  await toast(o.page, /No icon in the taskbar/);
+  await startup.click(); await o.page.waitForFunction(() => document.querySelector('.dp-startup .tog').getAttribute('aria-checked') === 'true');
+  assert.deepEqual(await o.acts(), [['tray', '', 'off'], ['open-at-startup', '', 'on']]);
+  assert.deepEqual(await layout(o.page), [], 'the Display panel still fits');
+  await o.done();
+  // macOS and Linux have no icon in the taskbar: no rows for it
+  const m = await open('home=protected&screen=settings&os=darwin'); await m.tab('display');
+  assert.equal(await m.page.locator('.dp-icon').count(), 0);
+  assert.equal(await m.page.locator('.dp-tray').isVisible(), false);
+  await m.done();
+});

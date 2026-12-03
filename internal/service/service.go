@@ -195,6 +195,9 @@ func (s *server) run(ctx context.Context, ctl <-chan svcctl.Signal) error {
 	// The desktop app's socket, on macOS and Linux (docs/app-unix.md).
 	s.startAppHelper(subCtx)
 	s.safe("startup health check", func() { s.healthCheck(true) })
+	// ABA's icon in the taskbar's corner, in each session (tray.go), once
+	// the status it shows is fresh.
+	go s.trayLoop(subCtx)
 	// The "ABA isn't running" warning, for installs from before it (or with
 	// it taken away): see package watchdog.
 	go s.safe("watchdog", func() {
@@ -277,6 +280,10 @@ func (s *server) run(ctx context.Context, ctl <-chan svcctl.Signal) error {
 					s.log.Printf("reload: %v", err)
 				} else {
 					s.log.Printf("configuration reloaded")
+					// At once, not after the health check (seconds of
+					// looking at every bait): the icon by the clock reads
+					// whether it's switched off from the public status.
+					s.publishSoon()
 				}
 			}
 			s.safe("health check", func() { s.healthCheck(false) })
@@ -369,9 +376,12 @@ func (s *server) publishLocked() {
 		return
 	}
 	st, _ := config.LoadState()
-	total, open, waiting, cut := alerts.CountsIn(st)
+	total, open, waiting, cut, latest := alerts.Summary(st)
 	p := config.MakePublic(cfg, st, Version, total, open)
 	p.Waiting, p.CutOff = &waiting, &cut
+	if latest != nil {
+		p.Latest = &config.PublicAlert{Time: latest.Time, Test: latest.Test, Open: latest.Status == "open"}
+	}
 	if err := config.SavePublic(p); err != nil {
 		s.log.Printf("status file: %v", err)
 	}

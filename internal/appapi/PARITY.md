@@ -93,6 +93,8 @@ command line (where any program on the PC can read them).
 | setup's "Which alerts should reach your phone?" | `Settings().phone.minTier` | `phone-tier` (arg `info`/`warn`/`critical`) | new: `aba phone tier` |
 | (see the ntfy topic you set) | | `phone-reveal` | shown in a window of the app's own |
 | `aba phone weekly on/off` | `Settings().phone.weekly` | `weekly-summary` (arg `on`/`off`) | off unless switched on; needs phone alerts |
+| `aba tray on/off` (Windows) | `Settings().tray.on` | `tray` (arg `on`/`off`) | new: ABA in the taskbar's corner (docs/tray.md); on unless switched off |
+| `aba open-at-startup on/off` (Windows) | `Settings().tray.openAtStartup` | `open-at-startup` (arg `on`/`off`) | new: ABA's window as someone signs in; off unless switched on |
 | setup's "Add canary tokens?" + email | `Settings().canary` | `canary-on` (arg: JSON `{email}`) | new: `aba canary` (status), `aba canary on` (email on standard input, or `--email` in a terminal) |
 | setup's "Keep baits out of your Recent files?" | `Settings().cleanRecent` | `recent` (`on`/`off`) | new: `aba recent on/off` |
 | setup's "Learning mode?" | see `learn-days` | | |
