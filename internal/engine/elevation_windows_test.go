@@ -9,6 +9,7 @@ import (
 	"github.com/vulnix0x4/a-better-antivirus/internal/config"
 	"github.com/vulnix0x4/a-better-antivirus/internal/detect"
 	"github.com/vulnix0x4/a-better-antivirus/internal/procinfo"
+	"github.com/vulnix0x4/a-better-antivirus/internal/trust"
 )
 
 const (
@@ -190,10 +191,9 @@ func TestHijackWriterIsCaught(t *testing.T) {
 	if a.Kind != alerts.KindRead || len(alerts.Answers(a, f.state)) == 0 {
 		t.Errorf("kind %s answers %v", a.Kind, alerts.Answers(a, f.state))
 	}
-	for _, ans := range alerts.Answers(a, f.state) {
-		if ans == "trust" {
-			t.Error("trust offered for a trick")
-		}
+	// Never trusted from the alert (a trick).
+	if r, why := trust.Rule(a); why == "" || r.Path != "" || r.Signer != "" {
+		t.Errorf("trust from the alert: %+v %q", r, why)
 	}
 }
 
