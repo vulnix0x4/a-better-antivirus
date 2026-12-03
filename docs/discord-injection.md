@@ -74,10 +74,6 @@ ABA reads and writes these files the way it handles baits in your folders: reach
 second name (hard link), on Windows yours or an administrator's (a stealer run as administrator writes its file as
 theirs); on macOS and Linux with your own rights, never root's.
 
-The names `discord_desktop_core`, `index.js` and Discord's line are put together when ABA runs, never stored whole
-in the program: a program holding them side by side looks like the stealers that do this to antivirus scanners (the
-same caution as with the bait store list, see [AV false positives](false-positive-reports.md)).
-
 ### Client mods are left alone
 
 | Mod | What it changes | ABA |
@@ -240,7 +236,7 @@ file it runs Discord as usual.
 | `aba uninstall` | "Removing the Discord watch's audit rules 1 folder(s)"; no rule left |
 
 Unit tests: `internal/clientfix` (what Discord ships, every kind of file, the BetterDiscord shapes on Windows and macOS,
-finding the files on each system, putting back, evidence, no tell-tale strings written out), `internal/engine`
+finding the files on each system, putting back, evidence), `internal/engine`
 (caught whoever signed it, a loader is a warning), `internal/service` (shadow-copy names), `internal/winsec` (the rule
 reaches folders made later and comes off alone; run in the lab as administrator), `internal/baits` (a read-only file is
 put back; a file with a second name isn't touched; run in the lab).

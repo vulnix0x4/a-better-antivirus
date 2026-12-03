@@ -27,7 +27,7 @@ type File struct {
 // BetterDiscord data folder (Roaming AppData on Windows, Application Support
 // on macOS, ~/.config on Linux).
 func ModFiles(u config.UserInfo, goos string) []string {
-	asar := strings.Join(bdAsarParts, "")
+	asar := bdAsarName
 	switch goos {
 	case "windows":
 		roaming := u.RoamingAppData

@@ -78,24 +78,20 @@ type Judgement struct {
 
 const maxLinks = 5
 
-// The names are put together when the program runs, never written out
-// whole: a program holding "discord_desktop_core", "index.js" and Discord's
-// one line side by side looks, to an antivirus scanner, like the stealers
-// that hold exactly those strings to do this (see baits/storelist.go for the
-// same caution with the list of stores).
-var (
-	coreParts   = []string{"discord", "_desktop", "_core"}
-	startParts  = []string{"in", "dex", ".js"}
-	stockParts  = []string{"module", ".exports = ", "require('./", "core", ".asar');"}
-	bdAsarParts = []string{"better", "discord", ".asar"}
+// The names Discord uses, and its one line.
+const (
+	coreName   = "discord_desktop_core"
+	startName  = "index.js"
+	stockLine  = "module.exports = require('./core.asar');"
+	bdAsarName = "betterdiscord.asar"
 )
 
 // CoreName is the Discord core module's name; StartName its startup file's.
-func CoreName() string  { return strings.Join(coreParts, "") }
-func StartName() string { return strings.Join(startParts, "") }
+func CoreName() string  { return coreName }
+func StartName() string { return startName }
 
 // StockLine is Discord's own line, without a line end.
-func StockLine() string { return strings.Join(stockParts, "") }
+func StockLine() string { return stockLine }
 
 // StockFor is the startup file exactly as Discord ships it on goos: its one
 // line, with that system's line end.

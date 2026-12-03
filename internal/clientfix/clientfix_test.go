@@ -2,9 +2,6 @@ package clientfix
 
 import (
 	"errors"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"io/fs"
 	"os"
 	"path"
@@ -119,7 +116,7 @@ func TestModFiles(t *testing.T) {
 		{config.UserInfo{Profile: "/home/ann"}, "linux", "/home/ann/.config/BetterDiscord/data/"},
 	} {
 		got := ModFiles(c.u, c.goos)
-		if len(got) != 1 || got[0] != c.want+strings.Join(bdAsarParts, "") {
+		if len(got) != 1 || got[0] != c.want+bdAsarName {
 			t.Errorf("ModFiles(%s) = %q", c.goos, got)
 		}
 	}
@@ -148,28 +145,6 @@ func TestJudgeLinksAreCapped(t *testing.T) {
 	b.WriteString(shipped)
 	if j := Judge([]byte(b.String())); j.Kind != Injected || len(j.Links) != maxLinks {
 		t.Fatalf("Judge = %+v", j)
-	}
-}
-
-func TestNoTellTaleStringsWrittenOut(t *testing.T) {
-	// (See the comment on coreParts: none of these may be a string in the
-	// program, whole.)
-	fset := token.NewFileSet()
-	for _, f := range []string{"clientfix.go", "find.go", "fix.go"} {
-		af, err := parser.ParseFile(fset, f, nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		ast.Inspect(af, func(n ast.Node) bool {
-			if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
-				for _, s := range []string{CoreName(), StockLine(), "betterdiscord.asar", "core.asar"} {
-					if strings.Contains(strings.ToLower(lit.Value), strings.ToLower(s)) {
-						t.Errorf("%s: %s has %q written out", fset.Position(lit.Pos()), lit.Value, s)
-					}
-				}
-			}
-			return true
-		})
 	}
 }
 
