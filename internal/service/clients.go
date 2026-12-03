@@ -191,7 +191,7 @@ func (s *server) clientsAfterCatch(cfg *config.Config, started time.Time, pids [
 	var out []alerts.ClientFix
 	seen := map[string]bool{}
 	since := started.Add(-time.Minute) // (clocks: the file's time is the file system's)
-	at := map[string]int{} // a file put back twice (again, once its writer was frozen): its latest
+	at := map[string]int{}             // a file put back twice (again, once its writer was frozen): its latest
 	for _, f := range clientWork.recent {
 		if f.pid == 0 || !slices.Contains(pids, f.pid) {
 			continue

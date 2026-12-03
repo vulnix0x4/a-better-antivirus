@@ -32,7 +32,7 @@ module folder, not only the one Discord made.
   - **A known mod's loader**: left alone (see below).
   - **A loader of some other file** on this PC, then Discord's line: a warning, once.
   - **Anything else** (code, an obfuscated line, Discord's line missing or with something after it, a file
-    bigger than 4 MB): **put back** with Discord's own line, and the changed file kept as evidence in
+    bigger than 4 MB): **put back** with Discord's own line (made writable first if the stealer made it read-only), and the changed file kept as evidence in
     `C:\ProgramData\FileAccessMonitor\evidence\discord-<time>-<hash>\` (`startup-file.txt`, as text so nobody runs it
     by double-clicking, and `about.txt`: where, its hash, when it was changed, the web addresses in it).
   Then it tells you, in plain words, to change your Discord password from your phone or another device, turn on
@@ -120,8 +120,9 @@ An audited read of `\Device\HarddiskVolumeShadowCopy<N>\<path>` is now taken as 
 is a bait (or a file in one of the flight recorder's folders): the first drive where it is one. The alert names the
 shadow copy as how it read the bait. It's said, not held against it: what reads a shadow copy is judged like any
 other reader, because backup programs read every file that way, and only administrators and the system can. A
-stealer run as administrator from your folders is critical as always; Windows Backup (running as a service) and an
-installed, signed backup program are what they are when they read your files on the drive.
+stealer run as administrator from your folders is critical as always; an installed, signed backup program is judged
+as when it reads your files on the drive. Windows Backup, System Restore and ABA's own undo copies raise nothing (see
+the lab below): Windows Backup copies the drive block by block, not file by file.
 
 The instant freeze (the oplock on each bait) doesn't see a read of the copy: it's another file. The Security log path
 does, a moment later.
@@ -136,4 +137,66 @@ Defender already does).
 
 ## Lab
 
-LAB_RESULTS
+Windows 11 Arm (a linked clone of the Edge lab), real Discord 1.0.9271 (signed by Discord Inc.), ABA installed with
+`aba install` (balanced, ransomware undo on); main = v0.11 + #114 (`4188f34`). Results checked by content: the file's
+SHA-256 (Discord's own is `0540cc68…1032`), the evidence folder, and whether every thread of the writer was suspended.
+
+### A stand-in stealer (writes the way real ones do; its "webhook" is a lab address)
+
+| Run (from Downloads) | main | this change |
+|---|---|---|
+| code in front of Discord's line, by a program you started | nothing; the file stays injected (`d1774f9c…`) | **frozen**, cut off, file back to `0540cc68…`, evidence kept, critical alert "Stealer caught: … changed Discord to steal your Discord login" (1.4 s) |
+| the same, file deleted and made again | nothing | the same |
+| Raid's way: a `discord_desktop_core-999` copy, its file rewritten | nothing | the same, for the `-999` copy |
+| opened, then written 2.5 s later | nothing | the same (the third look, 4 s after the open) |
+| run as administrator | nothing | the same |
+| only a loader of `C:\Users\Public\x.js` | nothing | a warning, not frozen, file left |
+| the old BetterDiscord two lines | nothing | nothing (log: "BetterDiscord's loader … left alone") |
+| written (code + Raid's copy) while ABA's service was stopped, then the service started | nothing | both files put back by the first check, **one** critical alert with both, each with its own evidence folder |
+
+### A real stealer: Raid Stealer's agent
+
+Raid Stealer v4.2's agent (the `meow` trial build, stage 2, `c267713e…`), run the way its loader runs it (Eclipse
+Temurin's `javaw.exe` renamed `SearchHost.exe` in `%LOCALAPPDATA%\wsvc\jdk`), in the same lab switched to host-only
+networking (no internet, no shared clipboard or folders), Discord running:
+
+| | main | this change |
+|---|---|---|
+| the stealer | frozen at the Desktop password bait (165 ms) | frozen at the same bait (172 ms) |
+| Discord | **left injected**: a new `discord_desktop_core-999\discord_desktop_core\index.js` (5,739 bytes, `351056a1…`, starting `const _o=require('./index.js.bak');module.exports=_o;const{BrowserWindow,session}=…`), made **read-only** | **put back** to Discord's line, the 5,739-byte file kept as evidence |
+| the report | "No sign it read anything real" | "It changed your Discord app to go on stealing your Discord login: change your Discord password now", with the steps |
+
+The first branch run found the read-only attribute (Raid sets it so the file can't simply be written over):
+"Access is denied", nothing put back, the report saying to reinstall Discord. ABA now takes the attribute off (the
+same guarded way it reaches the file) before putting Discord's line back; the second run is the one above.
+
+Raid writes its copy at the same moment it starts on the baits, so which comes first varies; either way the file is
+put back. The `-999` folder itself is left: it's a copy of Discord's own module, and with Discord's line back in its
+file it runs Discord as usual.
+
+### A bait read through a shadow copy (stand-in run as administrator from Downloads)
+
+| How | main | this change |
+|---|---|---|
+| `\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy2\…\exodus.wallet\seed.seco` | nothing | **critical**, frozen and cut off (1.1 s), "it read this file's copy in a shadow copy (\Device\HarddiskVolumeShadowCopy2\…)" |
+| `mklink /d C:\sc` to the shadow copy, `C:\sc\Users\labuser\Documents\Passwords.txt` | nothing | the same (1.05 s), all threads suspended |
+| `\\.\C:` raw, 256 MB | nothing | nothing (no event: see above) |
+
+### Things that must not be caught
+
+| Run | Result |
+|---|---|
+| Vencord (installer CLI 1.5.2, `-install`), then Discord started | no alert; core file untouched |
+| BetterDiscord installer 2.0.0 (the window, clicked through), Discord restarted by it | no alert; core file untouched |
+| Discord updating itself to another version (its updater's state reset: it installed `app-1.0.9270` with fresh modules) | no alert; the next check put the rule on the new version's folder |
+| writes of Discord's own line into a watched folder | log only ("… Discord's own") |
+| a System Restore point (`Checkpoint-Computer`) | no alert |
+| ABA's ransomware undo: a copy taken, `aba undo preview` and `aba undo restore` | no alert |
+| Windows Backup (`wbadmin start backup -include:C:` to a second disk, the wbengine service) | no alert, and no audit event at all: it copies the drive block by block, not file by file |
+| `robocopy /B` run as administrator, copying Documents out of a shadow copy | critical, the same as main gives the same robocopy copying Documents from the drive (robocopy is one of the built-in tools ABA treats as abused): nothing new |
+
+Unit tests: `internal/clientfix` (what Discord ships, every kind of file, the BetterDiscord shapes on Windows and macOS,
+finding the files on each system, putting back, evidence, no tell-tale strings written out), `internal/engine`
+(caught whoever signed it, a loader is a warning), `internal/service` (shadow-copy names), `internal/winsec` (the rule
+reaches folders made later and comes off alone; run in the lab as administrator), `internal/baits` (a read-only file is
+put back; a file with a second name isn't touched; run in the lab).

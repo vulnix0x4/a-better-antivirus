@@ -85,7 +85,8 @@
   password from another device and log out all other devices. The caught program's report says so too.
 - On Windows, ABA also sees the write as it happens: the program that wrote its code into Discord is frozen and cut
   off from the internet like a program caught at a bait, whoever signed it. That includes Raid's trick of making a
-  second copy of Discord's core for Discord to load instead.
+  second copy of Discord's core for Discord to load instead, and making its file read-only. Tested with the real Raid
+  Stealer: before, it was frozen but Discord stayed changed and the report said "no sign it read anything real".
 - BetterDiscord, Vencord and OpenAsar are left alone (they change other files), and so is the older BetterDiscord
   that did change this file. A file that only loads something ABA doesn't know is a warning, not a freeze.
 - Wallet apps (Exodus, Atomic) aren't checked the same way: there's no "own" version of their files to compare with.
@@ -95,8 +96,8 @@
 
 - A shadow copy is a snapshot of the drive that Windows keeps (System Restore, backups, ABA's ransomware undo). A
   program reading a bait's copy there was named by Windows, but ABA let it pass. It's now a read of the bait itself,
-  judged like any other: a stealer run as administrator is frozen; Windows Backup and installed backup programs are
-  judged as when they read your files on the drive.
+  judged like any other: a stealer run as administrator is frozen. Windows Backup, System Restore points and ABA's
+  own undo copies raise nothing (tested); a backup program is judged as when it reads your files on the drive.
 - Still unseen: a program reading the whole drive raw, sector by sector, names no file at all. Details in
   [docs/discord-injection.md](docs/discord-injection.md#what-aba-cant-see).
 
