@@ -254,10 +254,9 @@ func (s *server) Autopsy(c autopsy.Case) *alerts.Autopsy {
 	if ap != nil {
 		// What it did to the Discord apps (see clients.go): put right, and
 		// first in what to do.
+		// (Its start not known: only what it was seen writing is its doing;
+		// code found anywhere else is put back and told about on its own.)
 		started := ap.ProcessStart
-		if started.IsZero() && !c.BaitAt.IsZero() {
-			started = c.BaitAt.Add(-10 * time.Minute)
-		}
 		clientfix.Apply(ap, s.clientsAfterCatch(cfg, started, append([]uint32{c.PID}, c.Tree...)))
 	}
 	return ap

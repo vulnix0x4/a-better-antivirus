@@ -148,7 +148,8 @@ func TestWatchRestoreIsCapped(t *testing.T) {
 	}
 
 	// The same file put back, then written the same way again (a stealer
-	// rewriting it at every start): restored each time, kept once, told once.
+	// rewriting it at every start): restored each time and kept once; told
+	// each time it came back (it's still at work).
 	d.files[p] = []byte(evil)
 	w2 := &Watch{Now: func() time.Time { return now }}
 	dir2 := t.TempDir()
@@ -162,8 +163,8 @@ func TestWatchRestoreIsCapped(t *testing.T) {
 			t.Fatalf("not put back at check %d", i)
 		}
 	}
-	if n := evidenceDirs(t, dir2); n != 1 || told != 1 {
-		t.Errorf("evidence folders %d, alerts %d; want 1, 1", n, told)
+	if n := evidenceDirs(t, dir2); n != 1 || told != 4 {
+		t.Errorf("evidence folders %d, alerts %d; want 1, 4", n, told)
 	}
 }
 
@@ -244,16 +245,28 @@ func TestWatchAfterCatchBlamesOnlyItsOwn(t *testing.T) {
 		t.Fatal("not put back")
 	}
 
-	// Another program caught later: nothing of these is its doing (pd is
-	// another pid's; the rest are Discord's own now).
+	// Another program caught later, the same code back in pa: not its doing
+	// (pd is another pid's), but told again, as it came back.
 	d.files[pa] = []byte(evil)
 	mine, others = w.AfterCatch(ppl, start.Add(2*time.Hour), []uint32{90})
 	if len(mine) != 0 {
 		t.Fatalf("blamed for another's: %+v", mine)
 	}
-	if len(others) != 0 || string(d.files[pa]) != shipped {
-		t.Fatalf("the same file told about twice, or not put back: %+v", others)
+	if len(others) != 1 || string(d.files[pa]) != shipped {
+		t.Fatalf("code back in a file put back: %+v", others)
 	}
+
+	// A loader changed while it ran: in its report, and left as it is.
+	loader := `require("C:\\Users\\Ann\\mod.js");` + "\n" + shipped
+	d.files[pc], d.changed[pc] = []byte(loader), start.Add(2*time.Hour+time.Second)
+	mine, _ = w.AfterCatch(ppl, start.Add(2*time.Hour), []uint32{90})
+	if len(mine) != 1 || mine[0].Found != string(Loader) || mine[0].Restored || string(d.files[pc]) != loader {
+		t.Fatalf("a loader after a catch: %+v; file now %q", mine, d.files[pc])
+	}
+	if st := Steps(mine); len(st) != 2 || !strings.Contains(st[1], "left in place") {
+		t.Fatalf("steps for a loader left in place: %q", st)
+	}
+	d.files[pc] = []byte(shipped)
 
 	// The program's start not known: nothing found on disk is its doing.
 	d.files[pb] = []byte("x(3);\n" + shipped)
@@ -261,6 +274,24 @@ func TestWatchAfterCatchBlamesOnlyItsOwn(t *testing.T) {
 	mine, others = w.AfterCatch(ppl, time.Time{}, []uint32{91})
 	if len(mine) != 0 || len(others) != 1 || others[0].Path != pb {
 		t.Fatalf("start unknown: mine %+v others %+v", mine, others)
+	}
+}
+
+func TestTooBigUnhashedIsNotCounted(t *testing.T) {
+	now := time.Now()
+	p := `C:\x\start.js`
+	d := &fakeDisk{files: map[string][]byte{p: []byte(strings.Repeat("a", MaxRead+10))}, sticky: true}
+	o := d.io("", now)
+	o.Hash = func(string) (string, error) { return "", errors.New("bigger than ABA hashes") }
+	w := &Watch{Now: func() time.Time { return now }}
+	ppl := []Person{{Files: []File{{Client: "Discord", Path: p}}, IO: o}}
+	for i := 0; i < maxTries+2; i++ {
+		w.Health(ppl)
+	}
+	// (Every such file has the same "hash": a count would stop ABA trying on
+	// a different one. So each is tried.)
+	if d.writes != maxTries+2 {
+		t.Fatalf("tried %d times", d.writes)
 	}
 }
 

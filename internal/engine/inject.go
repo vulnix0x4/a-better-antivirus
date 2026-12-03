@@ -23,6 +23,26 @@ func ClientTrapName(app string) string {
 	return app + " (the file it starts from)"
 }
 
+// What a program did to an app's startup file, as its alert's bait access
+// says it (alerts.BaitHit.Access): wrote code there; made it load a file ABA
+// doesn't know; made the file so that ABA can't read it.
+const (
+	AccessInject     = "inject"
+	AccessInjectLoad = "inject-load"
+	AccessInjectHide = "inject-hide"
+)
+
+// InjectAccess is the access for what in says was done.
+func InjectAccess(in *detect.Inject) string {
+	switch {
+	case in == nil, in.Code:
+		return AccessInject
+	case in.Hidden != "":
+		return AccessInjectHide
+	}
+	return AccessInjectLoad
+}
+
 func clientTrapName(in *detect.Inject) string {
 	if in == nil {
 		return ClientTrapName("")

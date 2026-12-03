@@ -910,7 +910,7 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 		hit.Name, hit.Path = PasswordTrapName(oa.Password), oa.Password.Did
 	}
 	if access == "inject" {
-		hit.Name = clientTrapName(oa.Inject)
+		hit.Name, hit.Access = clientTrapName(oa.Inject), InjectAccess(oa.Inject)
 	}
 	if inc := e.incidents[oa.PID]; !instant && inc != nil && len(swept) >= sweepApps && !inc.alert.Verdict.NoStop &&
 		(inc.alert.Tier != config.TierCritical || inc.alert.Verdict.KeepRunning) {
@@ -2677,9 +2677,11 @@ func (e *Engine) describe(a *alerts.Alert, v classify.Verdict) {
 		a.Title = "Crypto miner caught: " + exe + " tried to mine on your " + platform.PC
 	case a.Kind == alerts.KindPassword:
 		a.Title = passwordTitle(a, v)
-	case len(a.Baits) > 0 && a.Baits[0].Access == "inject" && v.Tier == config.TierCritical:
+	case len(a.Baits) > 0 && a.Baits[0].Access == AccessInjectHide:
+		a.Title = "Stealer caught: " + exe + " hid what it wrote into Discord"
+	case len(a.Baits) > 0 && a.Baits[0].Access == AccessInject:
 		a.Title = "Stealer caught: " + exe + " changed Discord to steal your Discord login"
-	case len(a.Baits) > 0 && a.Baits[0].Access == "inject":
+	case len(a.Baits) > 0 && a.Baits[0].Access == AccessInjectLoad:
 		a.Title = exe + " changed Discord to load something ABA doesn't know"
 	case a.Test && a.Instant:
 		a.Title = "Test detection: " + exe + " was frozen the moment it opened a bait"

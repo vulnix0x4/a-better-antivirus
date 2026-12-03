@@ -77,8 +77,22 @@ func TestInjectLoaderIsAWarning(t *testing.T) {
 	if hasPID(f.suspended, 702) {
 		t.Errorf("a loader was frozen")
 	}
-	if !strings.Contains(a.Title, "changed Discord to load something ABA doesn't know") {
-		t.Errorf("title %q", a.Title)
+	if !strings.Contains(a.Title, "changed Discord to load something ABA doesn't know") || a.Baits[0].Access != AccessInjectLoad {
+		t.Errorf("title %q access %q", a.Title, a.Baits[0].Access)
+	}
+}
+
+// Written, then made so that ABA can't read it: frozen, and said so.
+func TestInjectHiddenIsCaught(t *testing.T) {
+	e, f := setup("balanced")
+	img := `C:\Users\bob\Downloads\FreeSkins.exe`
+	e.HandleAccess(inject(704, img, &detect.Inject{Client: "Discord", Hidden: "the file was given a second name (a hard link)"}))
+	a := only(f)
+	if a == nil || a.Tier != config.TierCritical || !hasPID(f.suspended, 704) {
+		t.Fatalf("not caught: %+v", a)
+	}
+	if a.Title != "Stealer caught: FreeSkins.exe hid what it wrote into Discord" || a.Baits[0].Access != AccessInjectHide {
+		t.Errorf("title %q access %q", a.Title, a.Baits[0].Access)
 	}
 }
 

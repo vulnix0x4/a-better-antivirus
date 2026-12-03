@@ -226,6 +226,11 @@ func Steps(fixes []alerts.ClientFix) []string {
 		"Then in Discord: User Settings › Devices › Log out all known devices. " + strings.Join(apps, " and ") +
 		" on this " + platform.PC + " had been changed to send your login, password changes and payment details to the attacker."}
 	for _, f := range fixes {
+		if !f.Restored && f.Found == string(Loader) && f.Problem == "" {
+			steps = append(steps, f.Client+" was set to load "+strings.Join(f.Loads, ", ")+", which ABA doesn't know and left in place: if you didn't just install a Discord mod, uninstall "+
+				f.Client+", delete its folder, and install it again from discord.com before you log in to it.")
+			break
+		}
 		if !f.Restored && (f.Found == string(Injected) || f.Found == string(Loader)) {
 			steps = append(steps, "ABA couldn't put "+f.Client+"'s own file back ("+f.Problem+"). Uninstall "+f.Client+
 				", delete its folder, and install it again from discord.com before you log in to it.")

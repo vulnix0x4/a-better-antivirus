@@ -41,3 +41,24 @@ func TestFromShadow(t *testing.T) {
 		}
 	}
 }
+
+func TestOnDrive(t *testing.T) {
+	drives := map[string]string{"harddiskvolumeshadowcopy3": "D:", "harddiskvolumeshadowcopy4": `C:\mnt\x`}
+	for _, c := range []struct {
+		p, want string
+		ok      bool
+	}{
+		// The disk the copy was taken of, not the first one with that path.
+		{`\Device\HarddiskVolumeShadowCopy3\Users\ann\seed.seco`, `D:\Users\ann\seed.seco`, true},
+		{`\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy3\Users\ann\seed.seco`, `D:\Users\ann\seed.seco`, true},
+		{`\Device\HarddiskVolumeShadowCopy9\Users\ann\seed.seco`, "", false}, // not known
+		{`\Device\HarddiskVolumeShadowCopy4\Users\ann\seed.seco`, "", false}, // a disk in a folder: not a drive
+		{`\Device\HarddiskVolumeShadowCopy3\Users\..\x`, "", false},
+		{`\Device\HarddiskVolume3\Users\ann\seed.seco`, "", false},
+	} {
+		got, ok := onDrive(c.p, drives)
+		if got != c.want || ok != c.ok {
+			t.Errorf("onDrive(%s) = %q %v", c.p, got, ok)
+		}
+	}
+}

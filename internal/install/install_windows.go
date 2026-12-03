@@ -95,20 +95,13 @@ func ClearClientRules(st *config.State) (string, error) {
 	n, failed := 0, 0
 	var first error
 	for _, d := range st.ClientDirs {
-		var u config.UserInfo
-		for _, p := range people {
-			if p.Profile != "" && strings.HasPrefix(strings.ToLower(d), strings.ToLower(p.Profile)+`\`) {
-				u = p
-				break
-			}
-		}
-		if err := baits.OnHeldDir(u, d, winsec.ClearClientAudit); err != nil {
+		if err := baits.OnHeldDir(baits.DirOwner(d, people), d.Path, winsec.ClearClientAudit); err != nil {
 			if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) || errors.Is(err, windows.ERROR_PATH_NOT_FOUND) {
 				continue // gone with its Discord version
 			}
 			failed++
 			if first == nil {
-				first = fmt.Errorf("%s: %w", d, err)
+				first = fmt.Errorf("%s: %w", d.Path, err)
 			}
 			continue
 		}

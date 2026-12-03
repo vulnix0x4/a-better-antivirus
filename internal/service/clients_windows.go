@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -73,18 +75,68 @@ func (s *server) armClient(u config.UserInfo, modules string) {
 	}
 	clientLive.armed[key] = u
 	clientLive.mu.Unlock()
-	addClientDir(modules)
+	addClientDir(modules, u.SID)
 }
 
-// addClientDir puts dir on record (state), so uninstalling takes its rule off.
-func addClientDir(dir string) {
+// addClientDir puts dir (the person sid's) on record (state), so
+// uninstalling takes its rule off.
+func addClientDir(dir, sid string) {
 	config.UpdateState(func(st *config.State) error {
 		for _, d := range st.ClientDirs {
-			if strings.EqualFold(d, dir) {
+			if strings.EqualFold(d.Path, dir) {
 				return nil
 			}
 		}
-		st.ClientDirs = append(st.ClientDirs, dir)
+		st.ClientDirs = append(st.ClientDirs, config.ClientDir{Path: dir, SID: sid})
+		return nil
+	})
+}
+
+// pruneClients drops what ABA keeps about modules folders the health check
+// didn't find (found: lower case): one gone with its Discord version is
+// dropped from the record; one still there (a person ABA no longer protects)
+// has ABA's rule taken off first. So neither the record nor the watched
+// folders grow with every Discord update.
+func (s *server) pruneClients(found map[string]bool, people []config.UserInfo) {
+	clientLive.mu.Lock()
+	for k := range clientLive.armed {
+		if !found[k] {
+			delete(clientLive.armed, k)
+		}
+	}
+	clientLive.mu.Unlock()
+	st, err := config.LoadState()
+	if err != nil || st == nil {
+		return
+	}
+	drop := map[string]bool{}
+	for _, d := range st.ClientDirs {
+		k := strings.ToLower(d.Path)
+		if found[k] {
+			continue
+		}
+		if _, err := os.Lstat(d.Path); errors.Is(err, fs.ErrNotExist) {
+			drop[k] = true
+			continue
+		}
+		if err := baits.OnHeldDir(baits.DirOwner(d, people), d.Path, winsec.ClearClientAudit); err != nil {
+			s.log.Printf("discord watch: %s isn't watched any more, but its rule couldn't be taken off: %v", d.Path, err)
+			continue
+		}
+		s.log.Printf("discord watch: %s isn't watched any more: its rule taken off", d.Path)
+		drop[k] = true
+	}
+	if len(drop) == 0 {
+		return
+	}
+	config.UpdateState(func(st *config.State) error {
+		keep := st.ClientDirs[:0]
+		for _, d := range st.ClientDirs {
+			if !drop[strings.ToLower(d.Path)] {
+				keep = append(keep, d)
+			}
+		}
+		st.ClientDirs = keep
 		return nil
 	})
 }
@@ -154,13 +206,22 @@ func (s *server) clientWritten(ctx context.Context, u config.UserInfo, file, key
 	f := clientfix.File{Client: clientName(u, file), Path: file, Modules: modules, Mods: clientfix.ModFiles(u, "windows")}
 	o := clientIO(u)
 	w := s.clientWatch()
+	taken := false
 	writer := func() *evtlog.ObjectAccess {
 		clientLive.mu.Lock()
 		defer clientLive.mu.Unlock()
 		oa := clientLive.due[key]
 		delete(clientLive.due, key)
+		taken = true
 		return oa
 	}
+	defer func() {
+		// Left early (the service stopping, a panic): the file mustn't stay
+		// "being looked at" (see clientBusy), or no look would start again.
+		if !taken {
+			writer()
+		}
+	}()
 	var got clientfix.Seen
 	for _, at := range clientLooks {
 		select {

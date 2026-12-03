@@ -85,9 +85,10 @@ func clientFiles(cfg *config.Config) []clientfix.Person {
 // the live watch is on every Discord version's modules folder.
 func (s *server) clientHealth(cfg *config.Config, add func(name string, ok bool, detail string)) {
 	var people []clientfix.Person
-	for _, u := range clientPeople(cfg) {
+	who := clientPeople(cfg)
+	done := map[string]bool{}
+	for _, u := range who {
 		files := clientfix.Find(u, runtime.GOOS, nil)
-		done := map[string]bool{}
 		for _, f := range files {
 			if k := strings.ToLower(f.Modules); !done[k] {
 				done[k] = true
@@ -96,6 +97,7 @@ func (s *server) clientHealth(cfg *config.Config, add func(name string, ok bool,
 		}
 		people = append(people, clientfix.Person{Files: files, IO: clientIO(u)})
 	}
+	s.pruneClients(done, who)
 	h := s.clientWatch().Health(people)
 	if len(h.Crit) > 0 {
 		s.clientAlert(h.Crit, config.TierCritical)
@@ -127,7 +129,7 @@ func (s *server) clientAlert(fixes []alerts.ClientFix, tier config.Tier) {
 	var hits []alerts.BaitHit
 	for _, f := range fixes {
 		lines = append(lines, clientfix.Line(f))
-		hits = append(hits, alerts.BaitHit{ID: engine.ClientTrap, Name: engine.ClientTrapName(f.Client), Path: f.Path, Access: "inject", Time: f.Time})
+		hits = append(hits, alerts.BaitHit{ID: engine.ClientTrap, Name: engine.ClientTrapName(f.Client), Path: f.Path, Access: fixAccess(f), Time: f.Time})
 	}
 	title := app + " was changed to steal your Discord login"
 	summary := strings.Join(lines, " ") + " Whatever changed it wasn't caught doing it (it ran before ABA, or while ABA wasn't watching): a stealer has been on this " + platform.PC + "."
@@ -144,6 +146,14 @@ func (s *server) clientAlert(fixes []alerts.ClientFix, tier config.Tier) {
 	s.eng.SystemAlertReport(alerts.KindRead, tier, title, summary, hits, ap)
 }
 
+// fixAccess is the bait access an alert's hit says for what was found in f.
+func fixAccess(f alerts.ClientFix) string {
+	if f.Found == string(clientfix.Loader) {
+		return engine.AccessInjectLoad
+	}
+	return engine.AccessInject
+}
+
 // clientUnreadAlert warns about Discord startup files ABA can't read the
 // safe way: made so on purpose (a link, a second name, another owner), or
 // failing at check after check. What's in them can't be told, so they're
@@ -153,7 +163,7 @@ func (s *server) clientUnreadAlert(fixes []alerts.ClientFix) {
 	var hits []alerts.BaitHit
 	for _, f := range fixes {
 		lines = append(lines, clientfix.Line(f))
-		hits = append(hits, alerts.BaitHit{ID: engine.ClientTrap, Name: engine.ClientTrapName(f.Client), Path: f.Path, Access: "inject", Time: f.Time})
+		hits = append(hits, alerts.BaitHit{ID: engine.ClientTrap, Name: engine.ClientTrapName(f.Client), Path: f.Path, Access: engine.AccessInjectHide, Time: f.Time})
 	}
 	s.eng.SystemAlert(alerts.KindRead, config.TierWarn, "ABA can't check "+fixes[0].Client+" for a stealer's code",
 		strings.Join(lines, " ")+" A stealer can do that to hide the code it wrote into Discord. Reinstall Discord (uninstall it, delete its folder, install it from discord.com) and change your Discord password from another device.", hits)

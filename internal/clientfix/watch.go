@@ -98,6 +98,19 @@ func (w *Watch) tellOnce(key string) bool {
 	return true
 }
 
+// tellAgain reports whether code found in a file (key) is to be alerted
+// about: the first time; and every time it was put back, since then it was
+// written again (a stealer that keeps putting its code back). A file that
+// couldn't be put back is told about once, not every five minutes.
+func (w *Watch) tellAgain(key string, fix alerts.ClientFix) bool {
+	first := w.tellOnce(key)
+	if fix.Restored {
+		delete(w.told, key)
+		return true
+	}
+	return first
+}
+
 // Told marks a loader of path (with that SHA-256) as alerted about already
 // (it was, as it was written): the health check doesn't again.
 func (w *Watch) Told(path, sum string) {
@@ -122,16 +135,24 @@ func (w *Watch) note(f alerts.ClientFix, pid uint32) {
 // (then ok is false, and nothing is done). A failed try is counted.
 func (w *Watch) restore(s Seen, o IO, pid uint32) (fix alerts.ClientFix, ok bool) {
 	key := s.Path + "|" + s.Sum()
-	if w.failed[key] >= maxTries {
+	if s.Data == nil && s.Hash == "" {
+		key = "" // (too big to read, and its hash unknown: every such file would share one count; not counted)
+	}
+	if key != "" && w.failed[key] >= maxTries {
 		fix = Fix(s, w.now())
 		fix.Problem = "ABA tried " + strconv.Itoa(maxTries) + " times, and something put it straight back or wouldn't let it be written"
 		return fix, false
 	}
 	fix = Restore(s, o)
-	if fix.Restored {
+	switch {
+	case key == "":
+	case fix.Restored:
 		delete(w.failed, key)
-	} else if w.failed[key]++; w.failed[key] == maxTries {
+	case w.failed[key]+1 == maxTries:
+		w.failed[key]++
 		w.logf("discord check: %s couldn't be put back %d times (%s): not tried again while it holds the same", s.Path, maxTries, fix.Problem)
+	default:
+		w.failed[key]++
 	}
 	w.note(fix, pid)
 	return fix, true
@@ -195,7 +216,7 @@ func (w *Watch) Health(people []Person) Health {
 				if tried {
 					w.logf("discord check: code was written into %s (sha256 %s); put back: %v %s; evidence %s", f.Path, fix.SHA256, fix.Restored, fix.Problem, fix.Evidence)
 				}
-				if w.tellOnce(f.Path + "|" + seen.Sum()) {
+				if w.tellAgain(f.Path+"|"+seen.Sum(), fix) {
 					h.Crit = append(h.Crit, fix)
 				}
 			case Loader:
@@ -225,7 +246,8 @@ func (o IO) why(err error) string {
 // AfterCatch is what a caught program did to the Discord apps, for its
 // report (mine): a file it was seen writing (one of pids, its processes),
 // put back already; and a file that changed while it ran (since started;
-// zero: not known, so none did), put back when it holds code or a loader.
+// zero: not known, so none did), put back when it holds code (a loader is
+// only said, as everywhere).
 // Code found in a file that didn't change while it ran is put back all the
 // same, but it isn't this program's doing: those are others, to alert about
 // on their own (each once).
@@ -260,18 +282,20 @@ func (w *Watch) AfterCatch(people []Person, started time.Time, pids []uint32) (m
 				continue
 			}
 			switch {
-			case got.Kind == Injected || got.Kind == Loader && during(got.Changed):
+			case got.Kind == Injected:
 				fix, tried := w.restore(got, p.IO, 0)
 				if tried {
-					w.logf("after a catch: %s held %s (sha256 %s); put back: %v %s; evidence %s", f.Path, got.Kind, fix.SHA256, fix.Restored, fix.Problem, fix.Evidence)
+					w.logf("after a catch: %s held code (sha256 %s); put back: %v %s; evidence %s", f.Path, fix.SHA256, fix.Restored, fix.Problem, fix.Evidence)
 				}
 				switch {
 				case during(got.Changed):
 					mine = append(mine, fix)
-				case w.tellOnce(f.Path + "|" + got.Sum()):
+				case w.tellAgain(f.Path+"|"+got.Sum(), fix):
 					others = append(others, fix)
 				}
-			case got.Kind == Mod && during(got.Changed):
+			case (got.Kind == Loader || got.Kind == Mod) && during(got.Changed):
+				// Said in the report, and left as it is: a loader is a
+				// warning wherever it's found (it may be a mod of yours).
 				mine = append(mine, Fix(got, w.now()))
 			}
 		}

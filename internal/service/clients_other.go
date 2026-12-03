@@ -9,5 +9,8 @@ import "github.com/vulnix0x4/a-better-antivirus/internal/config"
 // check and after each catch.
 func (s *server) armClient(config.UserInfo, string) {}
 
+// pruneClients: no rules here to keep a record of.
+func (s *server) pruneClients(map[string]bool, []config.UserInfo) {}
+
 // clientBusy: no live watch here.
 func clientBusy(string) bool { return false }

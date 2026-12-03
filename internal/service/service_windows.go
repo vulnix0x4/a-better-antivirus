@@ -289,10 +289,9 @@ func (s *server) heard(ctx context.Context, x string) {
 		return
 	}
 	// A read through a shadow copy (a snapshot of the drive Windows keeps)
-	// is a read of the file it's a copy of: see shadow.go. Here only for the
-	// recorder's folders; a bait's copy is told on the main loop
-	// (admitAudited, unshadowBait).
-	s.unshadowRecorded(oa)
+	// is a read of the file it's a copy of, on the disk the copy is of: see
+	// shadow.go and unshadow.
+	shadow := s.unshadow(oa)
 	// An open of a real store's file, for the flight recorder: it goes there
 	// and nowhere else (never to the bait path, which would take it for a
 	// bait under another name and wait to find out which).
@@ -304,6 +303,7 @@ func (s *server) heard(ctx context.Context, x string) {
 	// added a moment ago against the list from before the reload.
 	// (An access that neither reads nor deletes goes on too: the engine drops it.)
 	a, _ := oa.Access()
+	a.Shadow = shadow
 	select {
 	case s.accesses <- a:
 	case <-ctx.Done():

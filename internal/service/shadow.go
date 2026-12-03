@@ -46,10 +46,25 @@ func shadowRest(p string) (device, rest string, ok bool) {
 	return "", "", false
 }
 
+// onDrive is the file that p, a path inside a shadow copy, is a copy of, on
+// the disk the copy was taken of (drives: by the copy's device name in lower
+// case, see undo.ShadowDrives).
+func onDrive(p string, drives map[string]string) (string, bool) {
+	dev, rest, ok := shadowRest(p)
+	if !ok || strings.Contains(rest, `..`) {
+		return "", false
+	}
+	d, ok := drives[strings.ToLower(dev)]
+	if !ok || len(d) != 2 || d[1] != ':' {
+		return "", false
+	}
+	return d + `\` + rest, true
+}
+
 // fromShadow is the file on a drive that p, a path inside a shadow copy, is a
-// copy of: the first drive where that path is a file known() (a bait, or in
-// one of the flight recorder's folders). Which drive a shadow copy belongs
-// to isn't asked: the path below it settles it, as ABA's files are on one.
+// copy of, when which disk the copy was taken of isn't known (see onDrive:
+// Windows wouldn't say): the first drive where that path is a file known()
+// (a bait, or in one of the flight recorder's folders).
 func fromShadow(p string, known func(string) bool) (string, bool) {
 	_, rest, ok := shadowRest(p)
 	if !ok || strings.Contains(rest, `..`) {

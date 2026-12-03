@@ -53,8 +53,9 @@ const (
 	// Injected: code of its own was written into the file. Nothing
 	// legitimate does that today.
 	Injected Kind = "injected"
-	// Empty: nothing in it (yet): caught between being emptied and written,
-	// by whatever is writing it. Judged again later, never acted on.
+	// Empty: nothing in it yet, or only the start of Discord's own line:
+	// caught while it's written, by whatever is writing it. Judged again
+	// later, never acted on.
 	Empty Kind = "empty"
 	// Unreadable: ABA couldn't read it the safe way (not a Judge result: see
 	// Watch.Health).
@@ -181,6 +182,13 @@ func JudgeFor(b []byte, mods []string) Judgement {
 }
 
 func injected(j Judgement, text string) Judgement {
+	if t := strings.TrimSpace(text); len(t) < len(StockLine()) && strings.HasPrefix(StockLine(), t) {
+		// Only the start of Discord's own line: a file caught while it's
+		// written (Discord's updater writes it too), not code. Looked at
+		// again, never acted on.
+		j.Kind = Empty
+		return j
+	}
 	j.Kind = Injected
 	seen := map[string]bool{}
 	for _, l := range linkRe.FindAllString(text, -1) {
