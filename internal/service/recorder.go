@@ -258,7 +258,7 @@ func (s *server) Autopsy(c autopsy.Case) *alerts.Autopsy {
 		if started.IsZero() && !c.BaitAt.IsZero() {
 			started = c.BaitAt.Add(-10 * time.Minute)
 		}
-		clientfix.Apply(ap, s.clientsAfterCatch(cfg, started))
+		clientfix.Apply(ap, s.clientsAfterCatch(cfg, started, append([]uint32{c.PID}, c.Tree...)))
 	}
 	return ap
 }

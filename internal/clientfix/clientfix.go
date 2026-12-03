@@ -176,12 +176,33 @@ func injected(j Judgement, text string) Judgement {
 		if len(j.Links) == maxLinks {
 			break
 		}
+		if discordOwn(l) {
+			continue // what it watches inside Discord, not where it sends
+		}
 		if !seen[l] {
 			seen[l] = true
 			j.Links = append(j.Links, l)
 		}
 	}
 	return j
+}
+
+// discordOwn: an address of Discord's own that injected code names to
+// watch (its login, its user API), not to send to. A Discord webhook is
+// where many stealers send, and stays.
+func discordOwn(l string) bool {
+	u := strings.ToLower(l)
+	for _, h := range []string{"discord.com", "discordapp.com", "discord.gg", "discordapp.net", "discord.media"} {
+		for _, pre := range []string{"https://", "http://", "wss://", "ws://"} {
+			for _, sub := range []string{"", "www.", "ptb.", "canary.", "cdn.", "media.", "gateway."} {
+				rest, ok := strings.CutPrefix(u, pre+sub+h)
+				if ok && (rest == "" || rest[0] == '/' || rest[0] == ':') {
+					return !strings.Contains(rest, "/webhooks/")
+				}
+			}
+		}
+	}
+	return false
 }
 
 // statements splits a startup file made only of simple statements into them:

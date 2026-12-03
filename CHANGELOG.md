@@ -76,6 +76,30 @@
   registry or a scheduled task, and nothing for the uninstall to clean up. Windows 11 puts it under the `^` arrow
   at first: drag it out next to the clock. Details: [docs/tray.md](docs/tray.md).
 
+**Discord put back when a stealer writes its code into it**
+
+- Many stealers rewrite the small file the Discord app starts from, so that Discord itself keeps sending your login,
+  password changes, two-factor codes and cards to them, even after the stealer is frozen or deleted. ABA now checks
+  that file in every Discord app (Discord, PTB, Canary) every 5 minutes and after every catch. When code was written
+  into it, ABA puts Discord's own file back, keeps the changed one as evidence, and tells you to change your Discord
+  password from another device and log out all other devices. The caught program's report says so too.
+- On Windows, ABA also sees the write as it happens: the program that wrote its code into Discord is frozen and cut
+  off from the internet like a program caught at a bait, whoever signed it. That includes Raid's trick of making a
+  second copy of Discord's core for Discord to load instead.
+- BetterDiscord, Vencord and OpenAsar are left alone (they change other files), and so is the older BetterDiscord
+  that did change this file. A file that only loads something ABA doesn't know is a warning, not a freeze.
+- Wallet apps (Exodus, Atomic) aren't checked the same way: there's no "own" version of their files to compare with.
+  Why, in [docs/discord-injection.md](docs/discord-injection.md).
+
+**A bait read through a shadow copy is caught (Windows)**
+
+- A shadow copy is a snapshot of the drive that Windows keeps (System Restore, backups, ABA's ransomware undo). A
+  program reading a bait's copy there was named by Windows, but ABA let it pass. It's now a read of the bait itself,
+  judged like any other: a stealer run as administrator is frozen; Windows Backup and installed backup programs are
+  judged as when they read your files on the drive.
+- Still unseen: a program reading the whole drive raw, sector by sector, names no file at all. Details in
+  [docs/discord-injection.md](docs/discord-injection.md#what-aba-cant-see).
+
 **Java started by a fake app that has already closed, or made administrator without the prompt, is caught too (Windows)**
 
 - Since v0.11.1, Java or Python started by an unsigned program in your folders is frozen the moment it opens a bait.

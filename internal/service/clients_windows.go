@@ -154,7 +154,7 @@ func (s *server) clientWritten(ctx context.Context, u config.UserInfo, file, key
 			delete(clientLive.due, key)
 			clientLive.mu.Unlock()
 			fix := clientfix.Restore(got, o)
-			noteRecent(fix)
+			noteRecent(fix, oa.ProcessID)
 			clientWork.mu.Unlock()
 			s.log.Printf("discord watch: %s (pid %d) wrote code into %s (sha256 %s); put back: %v %s; evidence %s",
 				oa.ProcessName, oa.ProcessID, file, fix.SHA256, fix.Restored, fix.Problem, fix.Evidence)
@@ -165,7 +165,7 @@ func (s *server) clientWritten(ctx context.Context, u config.UserInfo, file, key
 				clientWork.mu.Lock()
 				if again := clientfix.Look(f, o); again.Err == nil && again.Kind == clientfix.Injected {
 					fix = clientfix.Restore(again, o)
-					noteRecent(fix)
+					noteRecent(fix, oa.ProcessID)
 					s.log.Printf("discord watch: %s put back again: %v %s", file, fix.Restored, fix.Problem)
 				}
 				clientWork.mu.Unlock()

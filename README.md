@@ -303,6 +303,10 @@ Mac stealers (Atomic/AMOS, Poseidon, Odyssey, Banshee…) need your login passwo
 
 ABA sees that window start, before it has drawn anything, and judges what's behind it. When it's a program nobody vouches for (unsigned, from a disk image, a script in Downloads or `/tmp`, commands piped into a shell), the window, its `sh` and the program are **frozen and cut off from the internet** within milliseconds, and ABA tells you: "Fake password window frozen: don't type your password in it". A password check (`dscl -authonly`) or a keychain unlock from such a program is caught the same way. A window from a command you typed yourself gets a warning only; installed signed apps, Apple's own, and device-management scripts run as root (Jamf, Kandji, Mosyle) are left alone. It's always on; passwords are never kept in ABA's logs. Lab results against a real AMOS build, and the cases that never trigger it: [docs/mac-password-prompt.md](docs/mac-password-prompt.md).
 
+## Discord put back (Windows, macOS, Linux)
+
+Many stealers rewrite the small file the Discord app starts from, so that Discord itself keeps sending your login and payment details to them after the stealer is gone. ABA checks that file in every Discord app every 5 minutes and after every catch: code written into it is put back with Discord's own line, the changed file is kept as evidence, and you're told to change your Discord password and log out other devices. On Windows the program writing it is also frozen as it writes. BetterDiscord, Vencord and OpenAsar are left alone. Details: [docs/discord-injection.md](docs/discord-injection.md).
+
 ## NetShield (Windows, Linux, macOS)
 
 NetShield blocks harmful sites for every program on the PC, not only browsers: malware, phishing and scam sites and ads and trackers to start with, and, if you switch them on, device telemetry, adult sites, gambling, social media, piracy sites and the services that let programs skip it (public encrypted DNS, free VPNs). It adds to Defender's SmartScreen, which checks what Edge opens and what you run.
@@ -377,6 +381,7 @@ Want new versions a few days early? Turn on **Get new versions early (beta)** in
 | Data, alerts, logs | `C:\ProgramData\FileAccessMonitor` (admins only; a status summary in `public\`) | alerts kept unless `--purge` |
 | Audit policy | "Audit File System: Success" | ✓ restored to what it was |
 | Flight recorder | an audit rule (read data, files directly in the folder only) on the folders holding your real browser profiles, wallets and keys; listed in ABA's state | ✓ only that rule is removed |
+| Discord watch | an audit rule (writing data, inherited below the folder) on each Discord version's `modules` folder; listed in ABA's state | ✓ only that rule is removed |
 | Network record | a Windows event-tracing session named `ABA Network Record`, in memory, only while the service runs | ✓ ends with the service |
 | Evidence | `C:\ProgramData\FileAccessMonitor\evidence` (admins only): one folder per caught program | kept unless `--purge` |
 | Baits | your folders + fake app folders | ✓ (files you made yourself are kept) |
