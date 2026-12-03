@@ -810,6 +810,9 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 	if oa.Op == detect.OpPassword && oa.Password != nil {
 		baitID, ok = PromptTrap, true
 	}
+	if oa.Op == detect.OpInject && oa.Inject != nil {
+		baitID, ok = ClientTrap, true
+	}
 	if !ok || oa.PID == e.SelfPID {
 		return
 	}
@@ -826,13 +829,15 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 		access = "mine"
 	case detect.OpPassword:
 		access = "password"
+	case detect.OpInject:
+		access = "inject"
 	default:
 		return
 	}
 	// A trap rather than a file: the clipboard bait, the miner trap, the
-	// fake password window. What the program did there is the whole
-	// verdict, whatever it is.
-	trap := access == "swap" || access == "mine" || access == "password"
+	// fake password window, the watch on Discord's startup file. What the
+	// program did there is the whole verdict, whatever it is.
+	trap := access == "swap" || access == "mine" || access == "password" || access == "inject"
 
 	if oa.UserID != "" {
 		e.mu.Lock()
@@ -903,6 +908,9 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 	}
 	if access == "password" {
 		hit.Name, hit.Path = PasswordTrapName(oa.Password), oa.Password.Did
+	}
+	if access == "inject" {
+		hit.Name = clientTrapName(oa.Inject)
 	}
 	if inc := e.incidents[oa.PID]; !instant && inc != nil && len(swept) >= sweepApps && !inc.alert.Verdict.NoStop &&
 		(inc.alert.Tier != config.TierCritical || inc.alert.Verdict.KeepRunning) {
@@ -1026,6 +1034,9 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 	if access == "password" {
 		pre = passwordVerdict(oa.Password) // judged by who is behind it, already (see classify's prompt_darwin.go)
 	}
+	if access == "inject" {
+		pre = injectVerdict(oa.Inject, image, oa.Path) // the same
+	}
 	// One of your rules covers it: done, unless it used a trick to dodge
 	// detection (decided further down). Only a rule an administrator made for
 	// exactly that covers a trick (`aba ignore add --allow-tricks`), and none
@@ -1145,6 +1156,12 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 	}
 	if access == "password" {
 		v = passwordVerdict(oa.Password)
+	}
+	if access == "inject" {
+		v = injectVerdict(oa.Inject, image, oa.Path)
+	}
+	if oa.Shadow != "" {
+		v.Reasons = append(append([]string(nil), v.Reasons...), shadowReason(oa.Shadow))
 	}
 	// A Windows program reading app data is how injected stealers look: check
 	// whether it's running code that isn't from any file on disk. (Trust rules
@@ -2660,6 +2677,10 @@ func (e *Engine) describe(a *alerts.Alert, v classify.Verdict) {
 		a.Title = "Crypto miner caught: " + exe + " tried to mine on your " + platform.PC
 	case a.Kind == alerts.KindPassword:
 		a.Title = passwordTitle(a, v)
+	case len(a.Baits) > 0 && a.Baits[0].Access == "inject" && v.Tier == config.TierCritical:
+		a.Title = "Stealer caught: " + exe + " changed Discord to steal your Discord login"
+	case len(a.Baits) > 0 && a.Baits[0].Access == "inject":
+		a.Title = exe + " changed Discord to load something ABA doesn't know"
 	case a.Test && a.Instant:
 		a.Title = "Test detection: " + exe + " was frozen the moment it opened a bait"
 	case a.Test:

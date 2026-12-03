@@ -325,6 +325,7 @@ func (s *server) healthCheck(startup bool) {
 		s.netShieldHealth(add)
 	}
 	s.undoHealth(add)
+	s.clientHealth(cfg, add)
 
 	config.UpdateState(func(st *config.State) error {
 		st.Health = health

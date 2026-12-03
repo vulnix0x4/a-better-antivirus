@@ -40,6 +40,9 @@ type State struct {
 	// (Windows only), so that it can take them off again whatever happens to
 	// the list of stores.
 	RecorderDirs []string `json:"recorderDirs,omitempty"`
+	// ClientDirs are the Discord modules folders ABA put its audit rule on
+	// (Windows; see service/clients_windows.go), so uninstalling takes it off.
+	ClientDirs []string `json:"clientDirs,omitempty"`
 	// BaitOwners are the people ABA has planted baits for (by SID, see
 	// BaitState.Owner), with their folders as they were then: whatever
 	// happens to the settings, every bait on record can still be put right

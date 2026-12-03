@@ -357,6 +357,9 @@ type Autopsy struct {
 	Evidence       string   `json:"evidence,omitempty"`    // the folder the evidence was saved to
 	MemoryImage    bool     `json:"memoryImage,omitempty"` // the evidence includes a copy of its memory
 	Notes          []string `json:"notes,omitempty"`       // what couldn't be looked at, and why
+	// Clients are Discord apps it changed to go on stealing (see package
+	// clientfix), and what ABA did about each.
+	Clients []ClientFix `json:"clients,omitempty"`
 }
 
 // StoreRead is a real store's file the program opened, for certain.

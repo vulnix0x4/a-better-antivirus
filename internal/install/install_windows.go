@@ -72,7 +72,52 @@ func restoreSteps() []Step {
 			return "", err
 		}
 		return ClearRecorderRules(st.RecorderDirs)
-	}}, {Name: "Removing the Defender watch's audit rules", Soft: true, Run: defblind.Remove}}
+	}}, {Name: "Removing the Defender watch's audit rules", Soft: true, Run: defblind.Remove}, {Name: "Removing the Discord watch's audit rules", Soft: true, Run: func() (string, error) {
+		st, err := config.LoadState()
+		if err != nil {
+			return "", err
+		}
+		return ClearClientRules(st)
+	}}}
+}
+
+// ClearClientRules takes ABA's audit rule off the Discord modules folders it
+// put one on (only that rule: see winsec.ClearClientAudit), each as its own
+// person's folder (see baits.HoldDir).
+func ClearClientRules(st *config.State) (string, error) {
+	people := []config.UserInfo{}
+	if cfg, err := config.LoadConfig(); err == nil {
+		people = append(people, cfg.User)
+	}
+	for _, u := range st.BaitOwners {
+		people = append(people, u)
+	}
+	n, failed := 0, 0
+	var first error
+	for _, d := range st.ClientDirs {
+		var u config.UserInfo
+		for _, p := range people {
+			if p.Profile != "" && strings.HasPrefix(strings.ToLower(d), strings.ToLower(p.Profile)+`\`) {
+				u = p
+				break
+			}
+		}
+		if err := baits.OnHeldDir(u, d, winsec.ClearClientAudit); err != nil {
+			if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) || errors.Is(err, windows.ERROR_PATH_NOT_FOUND) {
+				continue // gone with its Discord version
+			}
+			failed++
+			if first == nil {
+				first = fmt.Errorf("%s: %w", d, err)
+			}
+			continue
+		}
+		n++
+	}
+	if first != nil {
+		return fmt.Sprintf("%d folder(s) done, %d not", n, failed), first
+	}
+	return fmt.Sprintf("%d folder(s)", n), nil
 }
 
 // ClearRecorderRules takes the flight recorder's audit rule off dirs (and

@@ -479,6 +479,8 @@ func accessVerb(access string) string {
 		return "changed"
 	case "password":
 		return "went for"
+	case "inject":
+		return "wrote its code into"
 	}
 	return "read"
 }

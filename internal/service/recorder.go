@@ -19,6 +19,7 @@ import (
 	"github.com/vulnix0x4/a-better-antivirus/internal/alerts"
 	"github.com/vulnix0x4/a-better-antivirus/internal/autopsy"
 	"github.com/vulnix0x4/a-better-antivirus/internal/baits"
+	"github.com/vulnix0x4/a-better-antivirus/internal/clientfix"
 	"github.com/vulnix0x4/a-better-antivirus/internal/config"
 	"github.com/vulnix0x4/a-better-antivirus/internal/netrec"
 	"github.com/vulnix0x4/a-better-antivirus/internal/notify"
@@ -249,7 +250,17 @@ func (s *server) Autopsy(c autopsy.Case) *alerts.Autopsy {
 	}
 	h.Settle = settle
 	h.Logf = s.log.Printf
-	return autopsy.Run(c, h)
+	ap := autopsy.Run(c, h)
+	if ap != nil {
+		// What it did to the Discord apps (see clients.go): put right, and
+		// first in what to do.
+		started := ap.ProcessStart
+		if started.IsZero() && !c.BaitAt.IsZero() {
+			started = c.BaitAt.Add(-10 * time.Minute)
+		}
+		clientfix.Apply(ap, s.clientsAfterCatch(cfg, started))
+	}
+	return ap
 }
 
 // NotifyAutopsy tells the person, on the desktop and the phone, that the
