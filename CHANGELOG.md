@@ -101,6 +101,45 @@
 - Still unseen: a program reading the whole drive raw, sector by sector, names no file at all. Details in
   [docs/discord-injection.md](docs/discord-injection.md#what-aba-cant-see).
 
+**Traps for malware that skips the admin prompt (Windows)**
+
+- Malware gets administrator rights without Windows asking you by abusing a few of Windows' own programs that are
+  trusted to skip the prompt (fodhelper, ComputerDefaults, sdclt, slui, eventvwr, WSReset, the SilentCleanup task):
+  it writes a command where one of them looks for what to run, then starts it. ABA now watches those places in
+  every signed-in person's registry. A program that writes a command there is frozen and cut off at once, whoever
+  signed it, and the command is taken out again. Nothing you install writes there; a file manager that makes itself
+  the program your folders open in (as Directory Opus or XYplorer do) only gets a heads-up.
+- ABA keeps a locked, hidden look-alike Windows folder (`C:\Windows \`, with a space), so the trick of copying
+  Windows programs into a fake Windows folder can't work, and a program that tries is frozen.
+- A program that got administrator rights through one of those tricks (or through CMSTPLUA and the other Windows
+  parts from #114) no longer gets the leniency an administrator's programs get: reading a bait, it's frozen the
+  moment it opens it, with the program that set the trick up.
+- A scheduled task made by a program ABA judges malware, or by one running as administrator through such a trick,
+  is remembered (across restarts). What that task starts later and reads a bait is judged like the task's maker:
+  BigoApp's Java, started as administrator at every sign-in by the task the app made (#101), is now frozen after a
+  restart too. Tasks made by installers and updaters, or by any program you ran as administrator through the
+  prompt, are never remembered.
+- In the lab (Windows 11 24H2, Defender off, the prompt at its default setting, Balanced): each of those routes
+  had its writer frozen within about a second and its command taken out; where the Windows program still started
+  the payload, the payload was frozen the moment it opened a bait. The look-alike folder was refused. BigoApp-style
+  Java, started as administrator by its task after a restart, read the bait unhindered before this change and was
+  frozen with it. A real Blank Grabber hands over to its copy running as administrator within half a second,
+  before Windows' report of the write arrives: that copy is frozen and cut off with the alert, before it opened
+  any bait or sent anything (without this change it read the wallet bait and checked its Discord token online
+  first). No alert from installing and first running 7-Zip, Chrome, Git, VLC, Steam and VS Code, setting
+  file types, Settings' Default apps, Windows Update or a restart.
+- With Defender's real-time protection on, Defender itself stopped every classic route in the lab before ABA saw
+  anything: these traps are for when it's off, replaced or blinded. One alert per trick; its popup offers to end the
+  program or let it go on, never to trust it.
+- What this changes on your PC, and the gaps that remain: [docs/admin-prompt-traps.md](docs/admin-prompt-traps.md).
+  Uninstalling puts everything back.
+
+**ABA's settings survive a power cut**
+
+- A PC switched off hard (a power cut, a frozen PC reset) right after ABA saved its state could leave that file
+  full of zeros, and ABA's service then wouldn't start. ABA now makes sure each settings file is on the disk before
+  it replaces the old one.
+
 **Java started by a fake app that has already closed, or made administrator without the prompt, is caught too (Windows)**
 
 - Since v0.11.1, Java or Python started by an unsigned program in your folders is frozen the moment it opens a bait.
@@ -120,8 +159,8 @@
 - Only what ABA is sure of counts: a program it didn't see start, or whose number Windows has since given to
   another program, is never blamed; nor is a Windows helper whose job ABA couldn't read while it ran. Java you start
   yourself, from a terminal, a batch file or a signed launcher, is judged as before.
-- Still open: Java started by a scheduled task the fake app made (after a restart) is a warning, as before. If ABA
-  caught it the first time, that Java program stays cut off from the internet. ABA remembers closed programs for
+- Java started by a scheduled task the fake app made (after a restart) is covered by the admin prompt traps above.
+  ABA remembers closed programs for
   3 hours, so a fake app that closed longer ago than that isn't named. Mac and Linux don't keep this record yet.
 
 **Coding agents can do their work**

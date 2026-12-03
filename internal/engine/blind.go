@@ -128,9 +128,7 @@ func (e *Engine) handleBlind(oa *detect.Access) {
 			chain = append(chain, a)
 		}
 	}
-	for i := range chain {
-		e.surrogateCommandLine(&chain[i])
-	}
+	chain = e.withCommandLines(chain)
 	v, actor := cls.Changer(image, pid, sig, chain, b.Strong)
 	if actor.PID == pid && actor.Image == image && pid != 0 {
 		actor.CreateTime, actor.Exited = created, !alive

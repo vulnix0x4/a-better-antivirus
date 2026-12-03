@@ -224,6 +224,55 @@ func (r *Record) SawCommandLine(pid uint32, start time.Time, cmdline string) {
 	}
 }
 
+// RunningAt is the process pid that was running at at, as the record saw it
+// start: when, and its program (full path where the record was told it).
+// Zero and "" if the record doesn't know of one.
+func (r *Record) RunningAt(pid uint32, at time.Time) (start time.Time, image string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p := r.find(pid, at, time.Time{})
+	if p == nil || p.start.IsZero() {
+		return time.Time{}, ""
+	}
+	if p.path != "" {
+		return p.start, p.path
+	}
+	return p.start, p.image
+}
+
+// ServiceHostOf is the service host (svchost.exe) that started the process
+// pid that started at start, as far as the record can tell: its PID, when
+// it started and its command line ("" if the record hasn't it yet). ok is
+// false where what started it isn't a service host, or isn't known.
+func (r *Record) ServiceHostOf(pid uint32, start time.Time) (host uint32, hostStart time.Time, cmdline string, ok bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, p := range r.procs[pid] {
+		if p.start.IsZero() || !near(p.start, start) {
+			continue
+		}
+		if par := r.parentOf(p); par != nil && strings.EqualFold(par.image, "svchost.exe") {
+			return par.pid, par.start, par.cmdline, true
+		}
+		return 0, time.Time{}, "", false
+	}
+	return 0, time.Time{}, "", false
+}
+
+// TaskScheduler reports whether a service host's command line is the Task
+// Scheduler's: its own (svchost.exe -k netsvcs -p -s Schedule), or the
+// group it shares with other services on a PC with little memory (-k
+// netsvcs, with no -s).
+func TaskScheduler(cmdline string) bool {
+	c := strings.ToLower(squashSpaces(cmdline))
+	if strings.Contains(c, "-s schedule") {
+		return true
+	}
+	return strings.Contains(c, "-k netsvcs") && !strings.Contains(c, " -s ")
+}
+
+func squashSpaces(s string) string { return strings.Join(strings.Fields(s), " ") }
+
 // Exited records that a process exited.
 func (r *Record) Exited(pid uint32, start, exit time.Time) {
 	r.mu.Lock()

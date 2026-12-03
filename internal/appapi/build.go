@@ -516,7 +516,7 @@ func category(a *alerts.Alert) string {
 		return CategoryTamper
 	case a.Kind == alerts.KindDefender:
 		return CategoryDefender
-	case a.Process != nil && (a.Kind == alerts.KindRead || a.Kind == alerts.KindWrite || a.Kind == alerts.KindDelete || a.Kind == alerts.KindPassword):
+	case a.Process != nil && (a.Kind == alerts.KindRead || a.Kind == alerts.KindWrite || a.Kind == alerts.KindDelete || a.Kind == alerts.KindPassword || a.Kind == alerts.KindElevate):
 		return CategoryStealer
 	}
 	return CategoryBait

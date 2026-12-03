@@ -61,6 +61,12 @@ const (
 	// code of its own in it (Discord's discord_desktop_core index.js: see
 	// package clientfix). Path is that file and Inject says what it holds.
 	OpInject
+	// OpElevate: went to get administrator rights without the prompt, the
+	// way only malware does (see package elevtrap): wrote a command where a
+	// part of Windows that skips the prompt reads what to run, or tried to
+	// make the look-alike Windows folder ABA keeps. Path says where;
+	// Elevate says what.
+	OpElevate
 )
 
 // Password is what a program caught by the fake-password-window trap did.
@@ -80,6 +86,37 @@ type Password struct {
 	// agents.go).
 	Agent string
 }
+
+// Elevate is what a program caught going around the administrator prompt did.
+type Elevate struct {
+	// Point is the hijack point's ID (classify.HijackPoints) or
+	// MockFolder; Where is where that is (a registry key, a folder).
+	Point string
+	Where string
+	Value string // the registry value it set ("" for the key's default value)
+	Data  string // what it set it to: the command it wanted run
+	// Why says what is wrong with the command, where that needs saying
+	// (at the folder point, where file managers write too).
+	Why string
+	// Writer is the program that wrote it, when that isn't the program
+	// named in the Access (a console or reg.exe that has exited: the
+	// Access names the program that started it).
+	Writer string
+	// Removed: ABA took it out again. Refused: Windows refused it (the
+	// look-alike folder is ABA's own).
+	Removed bool
+	Refused bool
+	// Warn: only worth telling, not stopping (a file manager making itself
+	// the program folders open in, as Explorer replacements do).
+	Warn bool
+	// Program is the program the command runs, with its %VARIABLES% filled
+	// in as Windows would for the person ("" where it isn't known).
+	Program string
+}
+
+// MockFolder is Elevate.Point for the look-alike Windows folder
+// ("C:\Windows \", with a space).
+const MockFolder = "mock-folder"
 
 // Swap is what a clipper did to the clipboard bait.
 type Swap struct {
@@ -168,6 +205,10 @@ type Access struct {
 	// started what, and its PID, perhaps someone else's by then, is never
 	// touched.
 	Created int64
+	// Exited: the watcher knows the process had exited already (where it
+	// can't say when it started): its PID may be someone else's by now, and
+	// is never touched.
+	Exited bool
 	// Image is the program's executable as the watcher reported it ("" if it
 	// didn't). While the process is alive the engine asks the operating
 	// system which file is really running, and goes by that.
@@ -191,4 +232,5 @@ type Access struct {
 	Password *Password // OpPassword only
 	Blind    *Blind    // OpBlind only
 	Inject   *Inject   // OpInject only
+	Elevate  *Elevate  // OpElevate only
 }

@@ -136,7 +136,8 @@ type watchers struct {
 	recBusy  map[string]time.Time
 	recCount map[string]*recCounter
 
-	blind *defblind.Watcher // the Defender watch (defender_windows.go)
+	blind     *defblind.Watcher // the Defender watch (defender_windows.go)
+	elevWatch                   // the admin prompt traps: elevation_windows.go
 }
 
 // recCounter counts one folder's audited opens in the current hour.
@@ -158,6 +159,7 @@ func (s *server) initWatchers() {
 		Suspect: s.suspect, Logf: s.log.Printf}
 	s.admit = s.admitAudited
 	s.initDefenderWatch()
+	s.initElevation()
 }
 
 // suspect names, among the programs paused inside an open of a bait, one
@@ -254,6 +256,7 @@ func (s *server) startWatching(ctx context.Context) {
 	events := make(chan string, 1024)
 	go s.subscribeLoop(ctx, events)
 	s.startDefenderWatch(ctx)
+	go s.elevationLoop(ctx)
 	go func() {
 		for {
 			select {
@@ -273,7 +276,9 @@ func (s *server) heard(ctx context.Context, x string) {
 	if err != nil {
 		return
 	}
-	if s.blindEvent(ev) {
+	// A registry write can be about either watch: both see it.
+	blind := s.blindEvent(ev)
+	if s.heardElevation(ctx, ev) || blind {
 		return
 	}
 	oa, ok := ev.AsObjectAccess()
@@ -668,7 +673,7 @@ func (s *server) subscribeLoop(ctx context.Context, out chan<- string) {
 		if st != nil {
 			bm = st.Bookmark
 		}
-		sub, err := evtlog.Subscribe("Security", evtlog.BaitQuery, bm)
+		sub, err := evtlog.Subscribe("Security", securityQuery, bm)
 		if err != nil {
 			s.log.Printf("subscribe: %v (retrying)", err)
 			sleep(ctx, 5*time.Second)
@@ -727,6 +732,7 @@ func (s *server) detectionHealth(startup bool, add func(name string, ok bool, de
 				"Something turned off Windows file auditing, which blinds ABA. It has been turned back on. Malware with admin rights does this; so do some 'optimizer' tools.", nil)
 		}
 	}
+	s.elevationHealth(startup, add)
 }
 
 // onOpen gets the program(s) that just opened a bait, identified precisely by

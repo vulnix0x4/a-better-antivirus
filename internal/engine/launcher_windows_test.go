@@ -210,7 +210,7 @@ func TestRuntimeStartedThroughCMSTPLUAIsFrozen(t *testing.T) {
 			if a == nil || a.Tier != config.TierCritical || !a.Did(config.ActionFreeze) || (!instant && !hasPID(f.suspended, 7216)) {
 				t.Fatalf("%s: %+v suspended=%v", name, a, f.suspended)
 			}
-			if !strings.Contains(a.Verdict.Reasons[0], "javaw.exe was started through CMSTPLUA, a part of Windows that malware uses to get administrator rights without the prompt") {
+			if !strings.Contains(a.Verdict.Reasons[0], "started through CMSTPLUA, a part of Windows that malware uses to get administrator rights without the prompt") {
 				t.Fatalf("%s: reason %q", name, a.Verdict.Reasons)
 			}
 			if hasPID(f.suspended, 6684) || hasPID(f.suspended, 984) || hasPID(f.suspended, 3372) {

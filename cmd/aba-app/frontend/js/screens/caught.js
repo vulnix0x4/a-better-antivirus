@@ -38,6 +38,7 @@ export function didWhat(a, name) {
   const b = a.baits[0]; if (!b) return tx('did.none', { name });
   if (b.access === 'swap') return tx('did.swap', { name });
   if (b.access === 'mine') return tx('did.mine', { name });
+  if (b.access === 'elevate') return tx('did.elevate', { name });
   const verb = { read: 'read', delete: 'delete', write: 'write' }[b.access] || 'touch';
   const label = goT(b.label);
   return tx(/bait$/i.test(b.label) ? 'did.' + verb + 'Named' : 'did.' + verb, { name, bait: label });
@@ -48,6 +49,7 @@ export function baitMoment(a, bait) {
   const label = bait || (b ? b.label : '');
   if (b && b.access === 'swap') return t('moment.swap');
   if (b && b.access === 'mine') return t('moment.mine');
+  if (b && b.access === 'elevate') return t('moment.elevate');
   if (!label) return t('moment.anyBait');
   const verb = { delete: 'delete', write: 'write' }[b && b.access] || 'read';
   return t(/bait$/i.test(label) ? 'moment.' + verb + 'Named' : 'moment.' + verb, { bait: goT(label) });

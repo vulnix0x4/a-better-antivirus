@@ -53,8 +53,9 @@ type fakeOps struct {
 	injected          map[uint32]string
 	injectNote        map[uint32]string // InjectedCode's detail with found false
 	elevated          map[uint32]bool
-	gone              map[uint32]bool // exited: no session, no create time
-	slowSig           time.Duration   // Verify takes this long (signature checks can be slow)
+	gone              map[uint32]bool  // exited: no session, no create time
+	created           map[uint32]int64 // create times (FILETIME) where a test needs real ones; else 1
+	slowSig           time.Duration    // Verify takes this long (signature checks can be slow)
 	held              []uint32
 	parents           map[uint32][]procinfo.Ancestor
 	// lineage: what the record of process starts says started each
@@ -104,6 +105,9 @@ func (f *fakeOps) ImagePath(pid uint32) (string, error) {
 func (f *fakeOps) CreateTime(pid uint32) int64 {
 	if f.gone[pid] {
 		return 0
+	}
+	if c, ok := f.created[pid]; ok {
+		return c
 	}
 	return 1
 }

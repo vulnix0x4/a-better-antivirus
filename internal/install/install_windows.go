@@ -60,7 +60,7 @@ func detectionSteps() []Step {
 // restoreSteps undo detectionSteps on uninstall, and take the flight
 // recorder's audit rules off the folders of your real data.
 func restoreSteps() []Step {
-	return []Step{{Name: "Restoring Windows audit settings", Soft: true, Run: func() (string, error) {
+	return append([]Step{{Name: "Restoring Windows audit settings", Soft: true, Run: func() (string, error) {
 		st, err := config.LoadState()
 		if err != nil || st.AuditOriginal == nil {
 			return "left as is", nil
@@ -78,7 +78,7 @@ func restoreSteps() []Step {
 			return "", err
 		}
 		return ClearClientRules(st)
-	}}}
+	}}}, elevationSteps()...)
 }
 
 // ClearClientRules takes ABA's audit rule off the Discord modules folders it
