@@ -2965,9 +2965,15 @@ func (e *Engine) OwnDeleted(id string) bool {
 
 // SystemAlert raises an alert not tied to a reader (tamper, missing bait, retirement).
 func (e *Engine) SystemAlert(kind string, tier config.Tier, title, summary string, hits []alerts.BaitHit) *alerts.Alert {
+	return e.SystemAlertReport(kind, tier, title, summary, hits, nil)
+}
+
+// SystemAlertReport is SystemAlert with a report (ap, nil: none) that's
+// part of the alert from the start: saved and told with it.
+func (e *Engine) SystemAlertReport(kind string, tier config.Tier, title, summary string, hits []alerts.BaitHit, ap *alerts.Autopsy) *alerts.Alert {
 	now := time.Now()
 	a := &alerts.Alert{ID: alerts.NewID(now), Time: now, Kind: kind, Tier: tier, Title: title, Summary: summary,
-		Baits: hits, Status: "open", Verdict: classify.Verdict{Tier: tier, Reasons: []string{summary}}}
+		Baits: hits, Status: "open", Verdict: classify.Verdict{Tier: tier, Reasons: []string{summary}}, Autopsy: ap}
 	e.Ops.SaveAlert(a)
 	e.tell(a)
 	return a

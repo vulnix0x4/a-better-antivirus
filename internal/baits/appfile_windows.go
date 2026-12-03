@@ -1,6 +1,11 @@
 package baits
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io"
+	"os"
 	"time"
 	"unsafe"
 
@@ -87,4 +92,29 @@ func AppFileChanged(u config.UserInfo, p string) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	return time.Unix(0, fi.LastWriteTime.Nanoseconds()), true
+}
+
+// HashAppFile is the SHA-256 of all of file p (an app's file in the person
+// u's folders, reached the way ReadAppFile reaches it), read a piece at a
+// time: for a file too big to read whole.
+func HashAppFile(u config.UserInfo, p string) (string, error) {
+	h, err := appFS(u).openTheirs(p, windows.FILE_READ_DATA)
+	if err != nil {
+		return "", err
+	}
+	file := os.NewFile(uintptr(h), p)
+	defer file.Close()
+	return hashUpTo(file)
+}
+
+func hashUpTo(r io.Reader) (string, error) {
+	sum := sha256.New()
+	n, err := io.Copy(sum, io.LimitReader(r, maxHash+1))
+	if err != nil {
+		return "", err
+	}
+	if n > maxHash {
+		return "", errors.New("bigger than ABA hashes")
+	}
+	return hex.EncodeToString(sum.Sum(nil)), nil
 }

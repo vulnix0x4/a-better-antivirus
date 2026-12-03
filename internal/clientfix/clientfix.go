@@ -56,6 +56,9 @@ const (
 	// Empty: nothing in it (yet): caught between being emptied and written,
 	// by whatever is writing it. Judged again later, never acted on.
 	Empty Kind = "empty"
+	// Unreadable: ABA couldn't read it the safe way (not a Judge result: see
+	// Watch.Health).
+	Unreadable Kind = "unreadable"
 )
 
 // Judgement is what a startup file holds, in detail.
@@ -116,8 +119,16 @@ var (
 	linkRe    = regexp.MustCompile(`(?i)\b(?:https?|wss?)://[a-z0-9.\-]+(?::[0-9]+)?(?:/[^\s"'` + "`" + `<>)\]}]*)?`)
 )
 
-// Judge says what startup file b holds.
-func Judge(b []byte) Judgement {
+// Judge says what startup file b holds, knowing no client mod's own file:
+// BetterDiscord's two lines are then a Loader. See JudgeFor.
+func Judge(b []byte) Judgement { return JudgeFor(b, nil) }
+
+// JudgeFor says what startup file b holds. mods are the client mods' own
+// files of the person whose Discord it is (see ModFiles): BetterDiscord's
+// two lines are a Mod only when they load one of those, never a file of that
+// name anywhere else (a stealer can drop its own betterdiscord.asar in a
+// folder of that name, in Public).
+func JudgeFor(b []byte, mods []string) Judgement {
 	j := Judgement{Size: len(b)}
 	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))
 	text := strings.ReplaceAll(string(b), "\r\n", "\n")
@@ -160,7 +171,7 @@ func Judge(b []byte) Judgement {
 	}
 	j.Loads = loads
 	for _, p := range loads {
-		if !bdAsar(p) {
+		if !bdAsar(p, mods) {
 			j.Kind = Loader
 			return j
 		}
@@ -294,8 +305,19 @@ func localFile(p string) bool {
 	return false
 }
 
-// bdAsar: BetterDiscord's own file, in BetterDiscord's data folder.
-func bdAsar(p string) bool {
-	p = strings.ToLower(strings.ReplaceAll(p, `\`, "/"))
-	return strings.HasSuffix(p, "/betterdiscord/data/"+strings.Join(bdAsarParts, ""))
+// bdAsar: BetterDiscord's own file, the one in the person's own
+// BetterDiscord data folder (one of mods), by that very path: no other
+// spelling of it than case and the kind of slash.
+func bdAsar(p string, mods []string) bool {
+	norm := func(x string) string { return strings.ToLower(strings.ReplaceAll(x, `\`, "/")) }
+	n := norm(p)
+	if strings.Contains(n, "/../") || strings.Contains(n, "/./") || strings.Contains(n, "//") {
+		return false
+	}
+	for _, m := range mods {
+		if m != "" && n == norm(m) {
+			return true
+		}
+	}
+	return false
 }

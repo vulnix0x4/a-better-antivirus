@@ -33,32 +33,38 @@ var clientLive struct {
 	due map[string]*evtlog.ObjectAccess
 }
 
-// clientLooks are when a startup file is looked at after a write is seen:
-// the event is logged as the file is opened, before the program writes, and
-// a program can take a moment to.
+// clientLooks are when a startup file is looked at after a write is seen
+// (from when the write was heard): the event is logged as the file is
+// opened, before the program writes, and a program can take a moment to.
 var clientLooks = []time.Duration{400 * time.Millisecond, 1500 * time.Millisecond, 4 * time.Second}
 
-// armClient puts ABA's audit rule on the modules folder of the person u (once
-// per service run; the rule stays on the folder, and Discord deletes the
-// folder with the version it belongs to).
+// armClient makes sure ABA's audit rule is on the modules folder of the
+// person u: at every health check, so a folder made again at the same path
+// (Discord reinstalled, as ABA tells people to) or a rule someone took off
+// gets it back.
 func (s *server) armClient(u config.UserInfo, modules string) {
 	key := strings.ToLower(modules)
 	clientLive.mu.Lock()
-	_, done := clientLive.armed[key]
+	_, before := clientLive.armed[key]
 	clientLive.mu.Unlock()
-	if done {
-		return
-	}
+	put := false
 	// (Held while the rule goes on: never set through a link someone swapped
 	// in for the folder. See baits.HoldDir.)
 	err := baits.OnHeldDir(u, modules, func(d string) error {
 		if ok, err := winsec.HasClientAudit(d); err == nil && ok {
 			return nil
 		}
+		put = true
 		return winsec.SetClientAudit(d)
 	})
 	if err != nil {
 		s.log.Printf("discord watch: %s: %v", modules, err)
+		return
+	}
+	if put && before {
+		s.log.Printf("discord watch: the audit rule was gone from %s (Discord reinstalled, or the rule taken off): put back", modules)
+	}
+	if before {
 		return
 	}
 	clientLive.mu.Lock()
@@ -131,61 +137,68 @@ func (s *server) clientAudit(ctx context.Context, oa *evtlog.ObjectAccess) bool 
 
 // clientWritten looks at a startup file a program wrote, and makes the
 // writer a catch if it put code there (put back first, with a copy kept), or
-// a loader of a file ABA doesn't know.
+// made the file so that ABA won't read it, or (a warning) made it load a file
+// ABA doesn't know.
 func (s *server) clientWritten(ctx context.Context, u config.UserInfo, file, key string) {
+	heard := time.Now()
 	modules := filepath.Dir(filepath.Dir(filepath.Dir(file)))
-	f := clientfix.File{Client: clientName(u, file), Path: file, Modules: modules}
+	f := clientfix.File{Client: clientName(u, file), Path: file, Modules: modules, Mods: clientfix.ModFiles(u, "windows")}
 	o := clientIO(u)
+	w := s.clientWatch()
+	writer := func() *evtlog.ObjectAccess {
+		clientLive.mu.Lock()
+		defer clientLive.mu.Unlock()
+		oa := clientLive.due[key]
+		delete(clientLive.due, key)
+		return oa
+	}
 	var got clientfix.Seen
-	var oa *evtlog.ObjectAccess
-	for _, wait := range clientLooks {
+	for _, at := range clientLooks {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(wait):
+		case <-time.After(time.Until(heard.Add(at))):
 		}
-		clientWork.mu.Lock()
-		got = clientfix.Look(f, o)
-		if got.Err == nil && got.Kind == clientfix.Injected {
+		clientLive.mu.Lock()
+		pid := clientLive.due[key].ProcessID
+		clientLive.mu.Unlock()
+		var fix alerts.ClientFix
+		var fixed bool
+		got, fix, fixed = w.Written(f, o, pid)
+		if fixed {
 			// Put back at once, before anything else: the stealing would go
 			// on from the next time Discord starts.
-			clientLive.mu.Lock()
-			oa = clientLive.due[key]
-			delete(clientLive.due, key)
-			clientLive.mu.Unlock()
-			fix := clientfix.Restore(got, o)
-			noteRecent(fix, oa.ProcessID)
-			clientWork.mu.Unlock()
+			oa := writer()
 			s.log.Printf("discord watch: %s (pid %d) wrote code into %s (sha256 %s); put back: %v %s; evidence %s",
 				oa.ProcessName, oa.ProcessID, file, fix.SHA256, fix.Restored, fix.Problem, fix.Evidence)
 			s.clientCatch(oa, fix, got)
 			if !fix.Restored {
 				// Changed again as it was put back: now that the writer is
 				// frozen, once more.
-				clientWork.mu.Lock()
-				if again := clientfix.Look(f, o); again.Err == nil && again.Kind == clientfix.Injected {
-					fix = clientfix.Restore(again, o)
-					noteRecent(fix, oa.ProcessID)
-					s.log.Printf("discord watch: %s put back again: %v %s", file, fix.Restored, fix.Problem)
+				if again, fix2, ok := w.Written(f, o, oa.ProcessID); ok {
+					s.log.Printf("discord watch: %s put back again: %v %s", file, fix2.Restored, fix2.Problem)
+				} else if again.Err == nil {
+					s.log.Printf("discord watch: %s is now %s", file, again.Kind)
 				}
-				clientWork.mu.Unlock()
 			}
 			return
 		}
-		clientWork.mu.Unlock()
 		if got.Err == nil && got.Kind == clientfix.Loader {
 			break
 		}
 	}
-	clientLive.mu.Lock()
-	oa = clientLive.due[key]
-	delete(clientLive.due, key)
-	clientLive.mu.Unlock()
+	oa := writer()
 	switch {
+	case got.Err != nil && baits.Blocked(got.Err):
+		// Written, then made so that ABA won't read it: hiding what was
+		// written. Discord never does that.
+		s.log.Printf("discord watch: %s (pid %d) wrote %s, and it can't be read the safe way now: %v", oa.ProcessName, oa.ProcessID, file, got.Err)
+		s.clientCatch(oa, clientfix.Unread(f, got.Err, time.Now()), got)
 	case got.Err != nil:
-		s.log.Printf("discord watch: %s written by %s; couldn't look at it: %v", file, oa.ProcessName, got.Err)
+		s.log.Printf("discord watch: %s written by %s; couldn't look at it: %v (the health check looks again)", file, oa.ProcessName, got.Err)
 	case got.Kind == clientfix.Loader:
 		s.log.Printf("discord watch: %s (pid %d) made %s load %s", oa.ProcessName, oa.ProcessID, file, strings.Join(got.Loads, ", "))
+		w.Told(file, got.Sum()) // (alerted about now: not by the health check again)
 		s.clientCatch(oa, clientfix.Fix(got, time.Now()), got)
 	case got.Kind == clientfix.Mod:
 		s.log.Printf("discord watch: %s written by %s: %s's loader and Discord's own line, left alone", file, oa.ProcessName, got.Mod)
@@ -201,6 +214,9 @@ func (s *server) clientWritten(ctx context.Context, u config.UserInfo, file, key
 func (s *server) clientCatch(oa *evtlog.ObjectAccess, fix alerts.ClientFix, got clientfix.Seen) {
 	in := &detect.Inject{Client: fix.Client, Code: got.Kind == clientfix.Injected, Loads: got.Loads, Links: got.Links,
 		Restored: fix.Restored, Evidence: fix.Evidence, Problem: fix.Problem}
+	if got.Err != nil {
+		in.Hidden = got.Err.Error()
+	}
 	s.eng.HandleAccess(&detect.Access{Time: oa.Time, Op: detect.OpInject, PID: oa.ProcessID, Image: oa.ProcessName,
 		User: oa.User, UserID: oa.UserSID, Path: fix.Path, Inject: in})
 }

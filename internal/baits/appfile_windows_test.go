@@ -1,6 +1,8 @@
 package baits
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"testing"
@@ -35,6 +37,10 @@ func TestRewriteAppFileReadOnly(t *testing.T) {
 	if _, err := ReadAppFile(u, p, 3); err != ErrTooBig {
 		t.Errorf("too big: %v", err)
 	}
+	// (A file too big to read whole is hashed all the same.)
+	if sum, err := HashAppFile(u, p); err != nil || sum != sha(t, "own line\r\n") {
+		t.Errorf("hash: %s %v", sum, err)
+	}
 
 	q := filepath.Join(dir, "other.js")
 	os.WriteFile(q, []byte("x"), 0o644)
@@ -44,4 +50,14 @@ func TestRewriteAppFileReadOnly(t *testing.T) {
 	if err := RewriteAppFile(u, q, []byte("y")); err == nil {
 		t.Error("a file with a second name was rewritten")
 	}
+	// A second name is a file made so ABA won't read it: Blocked.
+	if _, err := ReadAppFile(u, q, 100); err == nil || !Blocked(err) {
+		t.Errorf("read of a file with a second name: %v (blocked %v)", err, Blocked(err))
+	}
+}
+
+func sha(t *testing.T, s string) string {
+	t.Helper()
+	h := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(h[:])
 }

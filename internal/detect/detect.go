@@ -141,6 +141,10 @@ type Inject struct {
 	Restored bool
 	Evidence string
 	Problem  string
+	// Hidden: after it wrote there, the file was made so that ABA won't read
+	// it (a link, a second name, another owner): why. Code or not, that's
+	// hiding what it wrote.
+	Hidden string
 }
 
 // Access is one program touching one bait.

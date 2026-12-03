@@ -48,6 +48,14 @@ func injectVerdict(in *detect.Inject, image, path string) classify.Verdict {
 	if name == "." || name == "" {
 		name = "it"
 	}
+	if in.Hidden != "" {
+		return classify.Verdict{Tier: config.TierCritical, Reasons: []string{
+			"it wrote into " + app + "'s startup file, and the file was then made so that ABA can't look at it (" + in.Hidden + "): Discord never does that, a stealer hiding the code it put there does",
+			"reinstall " + app + " before you log in to it again, and change your Discord password from another device; then log out all other sessions (User Settings › Devices)",
+			"the file: " + path,
+			"changing Discord yourself (a mod of your own)? Then answer this alert \"It's mine\", or `aba resume` with its number",
+		}}
+	}
 	if !in.Code {
 		return classify.Verdict{Tier: config.TierWarn, Reasons: []string{
 			"it changed " + app + "'s startup file to load " + strings.Join(in.Loads, ", ") + ", which isn't a Discord mod ABA knows (BetterDiscord, Vencord and OpenAsar don't touch that file)",

@@ -37,11 +37,19 @@ module folder, not only the one Discord made.
     by double-clicking, and `about.txt`: where, its hash, when it was changed, the web addresses in it).
   Then it tells you, in plain words, to change your Discord password from your phone or another device, turn on
   two-factor authentication, and log out all other devices (User Settings › Devices). If it couldn't put the file
-  back, it says to reinstall Discord before logging in.
-- **After a catch**, the report of the caught program says what it did to Discord. Code written into the file is
-  always put back; a loader, or a mod's file, counts only if it changed while that program ran. A changed Discord
-  makes the report's answer "it took your data" (its login is the attacker's until the password is changed), whatever
-  else was found.
+  back, it says to reinstall Discord before logging in. The same file (the same contents in the same place) is kept
+  as evidence once, and put back at most 3 times: when something puts it straight back each time, ABA stops
+  writing and says to reinstall, instead of filling the evidence folder every 5 minutes. Each file is alerted
+  about once.
+  - **A file ABA can't read the safe way** (made a link, given a second name, given to another owner: what a stealer
+    would do to hide what it wrote) is a warning at once: reinstall Discord and change your password. Any other
+    failure to read it (the file held open while it's written, Discord's updater at work) is a warning only when
+    it fails at two checks in a row.
+- **After a catch**, the report of the caught program says what it did to Discord: a file it was seen writing, or
+  one that changed while it ran. A changed Discord makes the report's answer "it took your data" (its login is the
+  attacker's until the password is changed), whatever else was found. Code found in a file that changed before the
+  program started is put back too, but it isn't blamed on that program: it gets an alert of its own, as from the
+  health check.
 - **Live, on Windows**: ABA puts an audit rule on each Discord version's `modules` folder ("audit writing data, by
   Everyone", inherited by everything below it, never on the folder itself). Windows then names every program that
   writes below it, with its process number. Discord's own updater does, when it installs a module, and writes
@@ -49,6 +57,10 @@ module folder, not only the one Discord made.
   the program writes); only code, or a loader of an unknown file, makes the writer a catch. Code: the file is put
   back first, then the program is **frozen and cut off like a program caught at a bait**, whatever it is and whoever
   signed it (no trust rule changes that; answering "It's mine" lets it go). A loader alone: a warning, not frozen.
+  A program that writes the file and leaves it so ABA can't read it (a second name, another owner) is caught the
+  same way as one that wrote code: hiding it is what a stealer does, never Discord. The health check makes sure the
+  rule is still on every version's folder each time, and puts it back (and logs it) when it's gone: a Discord
+  reinstalled at the same place, or a rule someone took off.
 - **macOS and Linux**: the health check and the check after a catch (Discord keeps the file in
   `~/Library/Application Support/discord/<version>/modules/discord_desktop_core/` and
   `~/.config/discord/<version>/modules/discord_desktop_core/`). Nothing names the writer live there yet.
@@ -68,7 +80,7 @@ same caution as with the bait store list, see [AV false positives](false-positiv
 | Vencord (installer CLI 1.5.2) | `resources\app.asar` (a 221-byte shim) and `_app.asar`, `%APPDATA%\Vencord\dist\patcher.js` | never touches the core file: not looked at |
 | BetterDiscord (installer 2.0.0) | `resources\app\index.js` + `package.json`, `%APPDATA%\BetterDiscord\data\betterdiscord.asar` | the same |
 | OpenAsar, other current mods | `resources\app.asar` | the same |
-| BetterDiscord before installer 2.0 | the core file, two lines: a `require` of `…\BetterDiscord\data\betterdiscord.asar`, then Discord's line | recognised as BetterDiscord, left alone |
+| BetterDiscord before installer 2.0 | the core file, two lines: a `require` of `…\BetterDiscord\data\betterdiscord.asar`, then Discord's line | recognised as BetterDiscord, left alone, but only when that file is in the person's own BetterDiscord folder (`%APPDATA%\BetterDiscord\data\` on Windows, `~/Library/Application Support/BetterDiscord/data/` on macOS, `~/.config/BetterDiscord/data/` on Linux). The same two lines loading a file of that name anywhere else (a stealer's own, dropped in Public) are a loader |
 
 Anything else that only loads one file on this PC by a plain path and then runs Discord's line is a "loader": an old
 or unknown mod, or a stealer that put its code in a file beside it. That's a warning, not a freeze: if you didn't

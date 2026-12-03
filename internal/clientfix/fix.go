@@ -32,6 +32,12 @@ type IO struct {
 	Rewrite func(p string, b []byte) error
 	// Changed is when p was last written (false: unknown).
 	Changed func(p string) (time.Time, bool)
+	// Hash is the SHA-256 of all of p, read a piece at a time (for a file
+	// too big to Read; nil: not known).
+	Hash func(p string) (string, error)
+	// Blocked says whether a Read error means the file was made so that ABA
+	// won't read it the safe way (see baits.Blocked; nil: never).
+	Blocked func(error) bool
 	// Evidence is the folder changed files are kept in ("" to keep none).
 	Evidence string
 	Now      func() time.Time
@@ -50,8 +56,19 @@ type Seen struct {
 	Judgement
 	Data    []byte
 	Changed time.Time
+	// Hash is the file's SHA-256 when it was too big to read whole (else
+	// it's Data's: see Sum).
+	Hash string
 	// Err: it couldn't be read (then it's judged on nothing).
 	Err error
+}
+
+// Sum is the file's SHA-256.
+func (s Seen) Sum() string {
+	if s.Hash != "" {
+		return s.Hash
+	}
+	return Sum(s.Data)
 }
 
 // Scan reads every Discord startup file of the person u and judges each.
@@ -74,6 +91,9 @@ func Look(f File, o IO) Seen {
 		// Discord's own is 42 bytes: one this big is code, whatever it is
 		// (and too big to keep a copy of).
 		s.Judgement = Judgement{Kind: Injected, Size: MaxRead + 1}
+		if o.Hash != nil {
+			s.Hash, _ = o.Hash(f.Path)
+		}
 		return s
 	}
 	if err != nil {
@@ -81,14 +101,14 @@ func Look(f File, o IO) Seen {
 		return s
 	}
 	s.Data = b
-	s.Judgement = Judge(b)
+	s.Judgement = JudgeFor(b, f.Mods)
 	return s
 }
 
 // Fix is s as the alert tells it, without changing anything.
 func Fix(s Seen, now time.Time) alerts.ClientFix {
 	return alerts.ClientFix{Client: s.Client, Path: s.Path, Found: string(s.Kind), Mod: s.Mod, Loads: s.Loads,
-		Links: s.Links, Changed: s.Changed, SHA256: Sum(s.Data), Time: now}
+		Links: s.Links, Changed: s.Changed, SHA256: s.Sum(), Time: now}
 }
 
 // Restore keeps a copy of the changed file as evidence, then puts the file
@@ -117,9 +137,15 @@ func Restore(s Seen, o IO) alerts.ClientFix {
 	return f
 }
 
-// keep saves the changed file in a folder of its own under dir.
+// keep saves the changed file in a folder of its own under dir; or, when
+// the very same file (its path and SHA-256) is kept there already, gives
+// that folder: a file put back and written again the same way (a restore
+// that keeps failing, a stealer that keeps rewriting it) is kept once.
 func keep(s Seen, dir string, now time.Time) (string, error) {
 	sum := Sum(s.Data)
+	if d := kept(dir, s.Path, sum); d != "" {
+		return d, nil
+	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
@@ -153,6 +179,25 @@ func keep(s Seen, dir string, now time.Time) (string, error) {
 		return "", err
 	}
 	return d, nil
+}
+
+// kept is the evidence folder under dir that holds file p with SHA-256
+// sum already ("" if none): one ABA made (its about.txt says so).
+func kept(dir, p, sum string) string {
+	ds, _ := filepath.Glob(filepath.Join(dir, "discord-*-"+sum[:8]+"*"))
+	for _, d := range ds {
+		b, err := os.ReadFile(filepath.Join(d, "about.txt"))
+		if err != nil || len(b) > 64<<10 {
+			continue
+		}
+		about := string(b)
+		if strings.Contains(about, "\nFile: "+p+"\n") && strings.Contains(about, "\nSHA-256: "+sum+"\n") {
+			if fi, err := os.Lstat(filepath.Join(d, "startup-file.txt")); err == nil && fi.Mode().IsRegular() {
+				return d
+			}
+		}
+	}
+	return ""
 }
 
 func stamp(t time.Time) string {
@@ -202,6 +247,8 @@ func Line(f alerts.ClientFix) string {
 		return where + " was changed to load " + strings.Join(f.Loads, ", ") + ", which isn't a Discord mod ABA knows." + done(f)
 	case Mod:
 		return where + " loads " + f.Mod + ", a Discord mod: left as it is."
+	case Unreadable:
+		return where + " can't be checked: " + f.Problem + "."
 	}
 	return where + " is Discord's own."
 }

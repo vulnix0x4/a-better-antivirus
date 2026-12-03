@@ -450,7 +450,7 @@ func (f *bfs) theirs(h windows.Handle, p string) error {
 	if a, d, _, err := o.LookupAccount(""); err == nil {
 		who = d + `\` + a
 	}
-	return fmt.Errorf("%s isn't yours (it belongs to %s): ABA makes baits only of your own files", p, who)
+	return fmt.Errorf("%s %w (it belongs to %s): ABA makes baits only of your own files", p, ErrNotYours, who)
 }
 
 // mkdirAll makes dir and the folders on the way, and returns the highest it

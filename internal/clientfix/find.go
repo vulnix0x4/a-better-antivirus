@@ -17,6 +17,37 @@ type File struct {
 	// Path is the startup file; Modules the modules folder it's in (where
 	// a stealer would add a module folder of its own, see Raid).
 	Path, Modules string
+	// Mods are the client mods' own files of the person it belongs to (see
+	// ModFiles): what its startup file may load and still be a Mod.
+	Mods []string
+}
+
+// ModFiles are the client mods' own files of the person u on goos that a
+// startup file may load and be left alone: BetterDiscord's, in their own
+// BetterDiscord data folder (Roaming AppData on Windows, Application Support
+// on macOS, ~/.config on Linux).
+func ModFiles(u config.UserInfo, goos string) []string {
+	asar := strings.Join(bdAsarParts, "")
+	switch goos {
+	case "windows":
+		roaming := u.RoamingAppData
+		if roaming == "" && u.Profile != "" {
+			roaming = u.Profile + `\AppData\Roaming`
+		}
+		if roaming == "" {
+			return nil
+		}
+		return []string{strings.TrimRight(roaming, `\`) + `\BetterDiscord\data\` + asar}
+	case "darwin":
+		if u.Profile == "" {
+			return nil
+		}
+		return []string{strings.TrimRight(u.Profile, "/") + "/Library/Application Support/BetterDiscord/data/" + asar}
+	}
+	if u.Profile == "" {
+		return nil
+	}
+	return []string{strings.TrimRight(u.Profile, "/") + "/.config/BetterDiscord/data/" + asar}
 }
 
 // client is one Discord channel: its name, and its folder's name on each
@@ -80,6 +111,7 @@ func Find(u config.UserInfo, goos string, list ReadDir) []File {
 		return out
 	}
 	core := strings.ToLower(CoreName())
+	mods := ModFiles(u, goos)
 	var out []File
 	roots := Roots(u, goos)
 	names := make([]string, 0, len(roots))
@@ -93,8 +125,8 @@ func Find(u config.UserInfo, goos string, list ReadDir) []File {
 			version = func(n string) bool { return strings.HasPrefix(strings.ToLower(n), "app-") }
 		}
 		for _, v := range dirs(roots[name], version) {
-			mods := filepath.Join(v, "modules")
-			for _, m := range dirs(mods, func(n string) bool { return strings.HasPrefix(strings.ToLower(n), core) }) {
+			modules := filepath.Join(v, "modules")
+			for _, m := range dirs(modules, func(n string) bool { return strings.HasPrefix(strings.ToLower(n), core) }) {
 				// Windows: modules\discord_desktop_core-1\discord_desktop_core\;
 				// macOS and Linux: modules/discord_desktop_core/ itself.
 				inner := dirs(m, func(n string) bool { return strings.EqualFold(n, CoreName()) })
@@ -104,7 +136,7 @@ func Find(u config.UserInfo, goos string, list ReadDir) []File {
 				for _, d := range inner {
 					p := filepath.Join(d, StartName())
 					if hasFile(list, d, StartName()) {
-						out = append(out, File{Client: name, Path: p, Modules: mods})
+						out = append(out, File{Client: name, Path: p, Modules: modules, Mods: mods})
 					}
 				}
 			}

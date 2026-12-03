@@ -143,7 +143,7 @@ func CustomPath(p string, u config.UserInfo) (string, error) {
 				return "", fmt.Errorf("%s: can't tell whose it is", cur)
 			}
 			if u.SID != "" && strconv.FormatUint(uint64(st.Uid), 10) != u.SID {
-				return "", fmt.Errorf("%s isn't yours (it belongs to user %d)", cur, st.Uid)
+				return "", fmt.Errorf("%s %w (it belongs to user %d)", cur, ErrNotYours, st.Uid)
 			}
 			if uint64(st.Nlink) > 1 {
 				return "", fmt.Errorf("%s %w (it has another name: a hard link): ABA won't use it", cur, ErrRedirect)

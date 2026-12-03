@@ -39,6 +39,8 @@ func TestStockIsWhatDiscordShips(t *testing.T) {
 func TestJudge(t *testing.T) {
 	bdWin := `require("C:\\Users\\Ann\\AppData\\Roaming\\BetterDiscord\\data\\betterdiscord.asar");` + "\nmodule.exports = require(\"./core.asar\");"
 	bdMac := `require("/Users/ann/Library/Application Support/BetterDiscord/data/betterdiscord.asar");` + "\nmodule.exports = require('./core.asar');\n"
+	mods := append(ModFiles(config.UserInfo{RoamingAppData: `C:\Users\Ann\AppData\Roaming`}, "windows"),
+		ModFiles(config.UserInfo{Profile: "/Users/ann"}, "darwin")...)
 	stealer := `const https = require('https');
 const config = { webhook: "https://example.invalid/api/hook/1/abc", filter: { urls: ['https://discord.com/api/v*/auth/login'] } };
 session.defaultSession.webRequest.onCompleted(config.filter, (d) => {});
@@ -58,7 +60,11 @@ module.exports = require('./core.asar');
 		{"a comment", "// hi\nmodule.exports = require('./core.asar');", Stock, "", 0, 0},
 		{"old BetterDiscord (Windows)", bdWin, Mod, "BetterDiscord", 1, 0},
 		{"old BetterDiscord (macOS)", bdMac, Mod, "BetterDiscord", 1, 0},
+		{"old BetterDiscord, other case and slashes", `require("c:/users/ann/appdata/roaming/betterdiscord/data/BetterDiscord.asar");` + "\n" + shipped, Mod, "BetterDiscord", 1, 0},
 		{"BetterDiscord's name elsewhere", `require("C:\\Users\\Public\\betterdiscord.asar");` + "\n" + shipped, Loader, "", 1, 0},
+		{"BetterDiscord's folder elsewhere", `require("C:\\Users\\Public\\BetterDiscord\\data\\betterdiscord.asar");` + "\n" + shipped, Loader, "", 1, 0},
+		{"BetterDiscord's folder in another person's", `require("C:\\Users\\Bob\\AppData\\Roaming\\BetterDiscord\\data\\betterdiscord.asar");` + "\n" + shipped, Loader, "", 1, 0},
+		{"BetterDiscord's file by a way round", `require("C:\\Users\\Public\\..\\Ann\\AppData\\Roaming\\BetterDiscord\\data\\betterdiscord.asar");` + "\n" + shipped, Loader, "", 1, 0},
 		{"loader of another file", `require("C:\\Users\\Public\\x.js");` + "\n" + shipped, Loader, "", 1, 0},
 		{"loader by module name", "require('evil');\n" + shipped, Injected, "", 0, 0},
 		{"loader, relative path", "require('./x.js');\n" + shipped, Injected, "", 0, 0},
@@ -80,11 +86,41 @@ module.exports = require('./core.asar');
 		{"not text", "\xff\xfe\x00m" + shipped, Injected, "", 0, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			j := Judge([]byte(c.text))
+			j := JudgeFor([]byte(c.text), mods)
 			if j.Kind != c.want || j.Mod != c.mod || len(j.Loads) != c.loads || len(j.Links) != c.links {
 				t.Fatalf("Judge = %+v, want kind %s mod %q loads %d links %d", j, c.want, c.mod, c.loads, c.links)
 			}
 		})
+	}
+}
+
+func TestJudgeKnowsNoModByItself(t *testing.T) {
+	// Without the person's own BetterDiscord folder, its two lines are a
+	// loader: a warning, never left alone.
+	bd := `require("C:\\Users\\Ann\\AppData\\Roaming\\BetterDiscord\\data\\betterdiscord.asar");` + "\n" + shipped
+	if k := Judge([]byte(bd)).Kind; k != Loader {
+		t.Fatalf("Judge = %s", k)
+	}
+}
+
+func TestModFiles(t *testing.T) {
+	for _, c := range []struct {
+		u    config.UserInfo
+		goos string
+		want string
+	}{
+		{config.UserInfo{RoamingAppData: `C:\Users\Ann\AppData\Roaming`}, "windows", `C:\Users\Ann\AppData\Roaming\BetterDiscord\data\`},
+		{config.UserInfo{Profile: `C:\Users\Ann`}, "windows", `C:\Users\Ann\AppData\Roaming\BetterDiscord\data\`},
+		{config.UserInfo{Profile: "/Users/ann"}, "darwin", "/Users/ann/Library/Application Support/BetterDiscord/data/"},
+		{config.UserInfo{Profile: "/home/ann"}, "linux", "/home/ann/.config/BetterDiscord/data/"},
+	} {
+		got := ModFiles(c.u, c.goos)
+		if len(got) != 1 || got[0] != c.want+strings.Join(bdAsarParts, "") {
+			t.Errorf("ModFiles(%s) = %q", c.goos, got)
+		}
+	}
+	if got := ModFiles(config.UserInfo{}, "windows"); got != nil {
+		t.Errorf("no folders: %q", got)
 	}
 }
 
@@ -171,6 +207,9 @@ func TestFind(t *testing.T) {
 	}
 	if strings.Join(paths, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("Find:\n%s\nwant:\n%s", strings.Join(paths, "\n"), strings.Join(want, "\n"))
+	}
+	if len(got[0].Mods) != 1 || !strings.HasPrefix(strings.ReplaceAll(got[0].Mods[0], `\`, "/"), "/u/AppData/Roaming/BetterDiscord/") {
+		t.Fatalf("Find's mod files: %q", got[0].Mods)
 	}
 
 	// macOS: the module folder holds the startup file itself.
