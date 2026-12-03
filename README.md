@@ -13,7 +13,6 @@ ABA is a free, open-source infostealer detector for Windows, macOS and Linux. It
 [![Downloads](https://img.shields.io/github/downloads/vulnix0x4/a-better-antivirus/total?style=flat-square&color=blue)](https://github.com/vulnix0x4/a-better-antivirus/releases)
 [![Windows | macOS | Linux](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-0078D6?style=flat-square)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](LICENSE)
-[![GitGem](https://gitgem.org/api/badge/github/vulnix0x4/a-better-antivirus.svg)](https://gitgem.org/github/vulnix0x4/a-better-antivirus)
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20community-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/vulnix)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support%20ABA-FF5E5B?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/vulnix)
 
