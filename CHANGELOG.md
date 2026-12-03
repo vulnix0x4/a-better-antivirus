@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**A new logo**
+
+- ABA's icon is now a green web, ABA's traps, with a red virus caught on it, instead of the ice-blue pentagon:
+  on the programs, the app's title bar, Setup, the Mac app, notifications and the website. Small sizes (16 to
+  32 pixels) get a simpler drawing of their own, so the icon stays clear in a taskbar or a browser tab.
+
 **A leaked release key is no longer the end of automatic updates**
 
 - ABA now also trusts a backup release key, made ahead of time and kept offline (never on GitHub). If the main key

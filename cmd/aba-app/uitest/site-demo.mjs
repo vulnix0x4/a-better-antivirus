@@ -43,6 +43,7 @@ if (!fonts.length) throw new Error('style.css: no fonts found (has the path chan
 for (const f of new Set(fonts)) { fs.copyFileSync(path.join(FRONTEND, f), path.join(OUT, 'fonts', path.basename(f))); css = css.split(f).join('fonts/' + path.basename(f)); }
 for (const l of fs.readdirSync(path.join(FRONTEND, 'vendor/fonts'))) if (l.startsWith('LICENSE')) fs.copyFileSync(path.join(FRONTEND, 'vendor/fonts', l), path.join(OUT, 'fonts', l + '.txt'));
 fs.copyFileSync(path.join(FRONTEND, 'vendor/three/LICENSE'), path.join(OUT, 'LICENSE-three.txt'));
+for (const f of ['logo.svg', 'logo-big.svg']) fs.copyFileSync(path.join(FRONTEND, f), path.join(OUT, f)); // the title bar's and locked screen's logo (style.css)
 fs.writeFileSync(path.join(OUT, 'style.css'), (await esbuild.transform(css, { loader: 'css', minify: true })).code);
 fs.writeFileSync(path.join(OUT, 'demo.css'), [
   '/* The website demo: no window buttons. (No overscroll-behavior: the page must scroll through the frame.) */',

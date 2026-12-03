@@ -150,7 +150,7 @@ func TestNoDangerousCalls(t *testing.T) {
 			}
 		case ".css":
 			for _, m := range regexp.MustCompile(`url\(([^)]*)\)`).FindAllStringSubmatch(src, -1) {
-				if !strings.HasPrefix(strings.Trim(m[1], `"'`), "vendor/fonts/") {
+				if u := strings.Trim(m[1], `"'`); !strings.HasPrefix(u, "vendor/fonts/") && u != "logo.svg" && u != "logo-big.svg" {
 					t.Errorf("%s loads %s", p, m[0])
 				}
 			}
@@ -160,6 +160,16 @@ func TestNoDangerousCalls(t *testing.T) {
 		case ".html":
 			if regexp.MustCompile(`(?i)<a\s|href=|<iframe|<form|<object|<embed|<link [^>]*rel="(?:preload|prefetch|preconnect)`).MatchString(strings.ReplaceAll(src, `<link rel="stylesheet" href="style.css">`, "")) {
 				t.Errorf("%s has a link, a frame or a form", p)
+			}
+		case ".svg":
+			// Only the logo (installer/art/src/icons.mjs writes it), shown as a
+			// CSS background, where a browser runs no script anyway: still,
+			// nothing in it may run, link or load.
+			if p != "logo.svg" && p != "logo-big.svg" {
+				t.Errorf("%s: unexpected picture in the page", p)
+			}
+			if regexp.MustCompile(`(?i)<script|\son\w+\s*=|href|<foreignObject|<image|<use|url\((?:[^#)]|#[^a])|javascript:|@import`).MatchString(src) {
+				t.Errorf("%s has a script, a link or something it loads", p)
 			}
 		default:
 			t.Errorf("%s: unexpected kind of file in the page", p)
