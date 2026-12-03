@@ -29,7 +29,9 @@ there is nothing to switch on.
   that keys made later inherit, so the hijack keys (which don't exist on a
   clean PC) are watched the moment they're made, without ABA ever making
   them. When the writer was `reg.exe` or a console, the program that
-  started it is the one caught.
+  started it is the one caught, unless that's a part of Windows that
+  doesn't run what it's given (Explorer, a service, the SSH server): then
+  it was you, and the console is named.
 - **Nothing legitimate writes there**, except at the folder point. The
   alert is critical whatever the program is or whoever signed it, and it
   can't be trusted from the alert.
@@ -37,6 +39,11 @@ there is nothing to switch on.
   the Windows program the malware starts next; where the malware wins, the
   program it got started as administrator is caught on its own (next
   section).
+- **One alert per trick.** Windows logs a write to a key more than once;
+  ABA tells you once (per program, per trap, per minute). The popup offers
+  to end the program or let it go on, never to trust it, and the
+  checklist says where to look for what it may have left behind (Task
+  Scheduler, the Startup folder) and to check Windows Security is still on.
 
 ## What got administrator rights that way
 
@@ -46,8 +53,11 @@ administrator's program isn't counted as sweeping or wrecking folders. A
 program that got its rights by going around the prompt loses all of that.
 ABA recognises it by what started it: one of the Windows programs above
 (the real one, in `System32`, signed by Microsoft) starting something it
-doesn't start in normal use, CMSTPLUA and the other Windows parts from
-#114, or Windows' SilentCleanup task run with `%windir%` changed. Reading a
+doesn't start in normal use (or, for `sdclt.exe`, its Backup and Restore
+panel `control.exe` starting a script host or a program that isn't
+Windows' own: that panel is what runs the folder command), CMSTPLUA and the
+other Windows parts from #114, or Windows' SilentCleanup task run with
+`%windir%` changed. Reading a
 bait then is critical, it's frozen the moment it opens the bait, and the
 program that set the trick up (where it's still running) is frozen with
 it. A program you run as administrator through the prompt keeps its
@@ -63,23 +73,67 @@ program that task starts and that reads a bait is judged like the task's
 maker, even with the maker long gone: BigoApp's `App_<user>` task, which
 starts its Java as administrator at every sign-in, is frozen. Tasks made by
 installers and updaters (Chrome, Edge, OneDrive, Adobe, game launchers,
-NVIDIA) are never recorded: their makers aren't malware.
+NVIDIA) are never recorded: their makers aren't malware. Nor is ABA's own
+check task. A record stays until its task is deleted (event 4699), so it
+outlives a reinstall of ABA on purpose: the task it describes is still
+there.
+
+## Windows Defender
+
+With Microsoft Defender's real-time protection on, Defender's behaviour
+monitoring stopped every one of the classic routes in the lab before ABA
+saw anything (it names them `Behavior:Win32/UACBypassExp.T!gen`,
+`VirTool:Win32/UACBypassExp.gen!B`, `Behavior:Win32/UACBypassExp.F!sdclt`,
+`VirTool:Win32/UACBypassExpReg.B` and `VirTool:Win32/SilentCleanupUACBypass.A`).
+These traps are for the PCs where that isn't so: Defender switched off or
+replaced, or blinded first by the malware (see the Defender blind watch),
+or a route it doesn't know. They take nothing from Defender and run
+alongside it.
+
+## In the lab
+
+Windows 11 24H2 (Arm), Defender off, the prompt at its default setting,
+ABA at Balanced. Each run checked what happened on the PC (threads
+suspended, the registry, the bait's reader), not ABA's log.
+
+| route | ABA before | ABA with these traps |
+|---|---|---|
+| `fodhelper.exe` / `ComputerDefaults.exe` (PowerShell payload) | writer not caught, command left in place; PowerShell came back as administrator, read the bait, and was judged later from the event log | writer frozen within about a second and the command taken out; the payload either never started or was frozen the moment it opened the bait, named as started through `fodhelper.exe` |
+| `sdclt.exe` (script payload) | the same | writer frozen, command taken out, payload never started |
+| `sdclt.exe` (unsigned program of its own) | not caught | told about the folder command; the program, started as administrator through Backup and Restore's panel, frozen the moment it opened the bait |
+| SilentCleanup (`%windir%`) | not caught | writer frozen, value taken out |
+| look-alike `C:\Windows \System32` | made, with a program in it | refused by Windows, writer frozen |
+| BigoApp-style task (`App_<user>`, Java as administrator at sign-in, made through CMSTPLUA) | after a restart: a warning only, Java read the bait unhindered | after a restart: critical, Java frozen the moment it opened the bait, named as started by the task the tricked program made |
+| prompt switched off (CMSTPLUA, `fodhelper.exe`) | | the same as above |
+
+No alert at all, in the same lab, from: installing 7-Zip, Chrome, Git,
+VLC, Steam and VS Code; their first runs; setting 7-Zip as the program for
+`.7z` and `.zip`; Settings' Default apps and Windows Update pages; a
+Windows Update scan; a restart. 7-Zip's File Manager made the program
+folders open in was a warning, with the command left in place.
 
 ## File managers
 
 Explorer replacements (Directory Opus, XYplorer, Total Commander's add-ons
 and others) make themselves the program that opens folders, at the same
 place the `sdclt.exe` trick writes. So there ABA looks at the command: a
-signed program is a file manager, and you're only told; a script host or
-system tool that runs what it's given (`cmd`, PowerShell, `mshta`,
-`rundll32`…), a program nothing vouches for, or no program at all is the
-trick.
+program on disk is a file manager, and you're only told (the alert says
+when it isn't signed: 7-Zip's File Manager isn't); a script host or system
+tool that runs what it's given (`cmd`, PowerShell, `mshta`, `rundll32`…),
+a program that isn't there, or no program at all is the trick. When a
+program of the attacker's own is let through that way, `sdclt.exe` starts
+it as administrator, and it's caught the moment it opens a bait (see
+above); the lab run below shows it.
 
 ## What it changes on your PC
 
 - The audit policy: "Registry" and "Other Object Access Events" successes,
-  and "File System" failures, are switched on. Uninstalling puts each back
-  as it was.
+  and "File System" and "Handle Manipulation" failures, are switched on
+  (Windows 11 24H2 logs a refused write in the look-alike folder only with
+  both failures on). Uninstalling puts each back as it was. The cost, in
+  the lab: about 870 registry events in seven minutes of installing Chrome,
+  Git, VLC, Steam, 7-Zip and VS Code, and about 4 seconds of ABA's CPU
+  time in all over that round.
 - An audit rule on each signed-in person's `HKCU\Software\Classes` and
   `HKCU\Environment` keys (and the parts of the hijack paths that exist).
   Removed on uninstall for everyone signed in; for someone not signed in
@@ -98,4 +152,11 @@ trick.
 - A task made through Windows' WMI interface (PowerShell's
   `Register-ScheduledTask`) names WMI's host as its maker, not the program
   behind it: such a task isn't recorded.
+- A task's program that exits before ABA reads its command line can't be
+  tied to its task (the command line is what does that).
+- With the prompt at its default setting, CMSTPLUA shows the prompt unless
+  the program asking runs from the Windows folder; with the prompt off it
+  is silent, and caught as above.
+- On Windows 11 24H2, running the SilentCleanup task by hand with
+  `%windir%` changed fails; the value is still caught and taken out.
 - Someone who signs in is watched within 15 seconds.
