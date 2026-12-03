@@ -485,6 +485,8 @@ func accessVerb(access string) string {
 		return "made this load a file ABA doesn't know"
 	case "inject-hide":
 		return "wrote into this, then hid it from ABA"
+	case "elevate":
+		return "tried to get administrator rights without asking you, through"
 	}
 	return "read"
 }

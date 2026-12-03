@@ -224,6 +224,39 @@ func (r *Record) SawCommandLine(pid uint32, start time.Time, cmdline string) {
 	}
 }
 
+// RunningAt is the process pid that was running at at, as the record saw it
+// start: when, and its program (full path where the record was told it).
+// Zero and "" if the record doesn't know of one.
+func (r *Record) RunningAt(pid uint32, at time.Time) (start time.Time, image string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p := r.find(pid, at, time.Time{})
+	if p == nil || p.start.IsZero() {
+		return time.Time{}, ""
+	}
+	if p.path != "" {
+		return p.start, p.path
+	}
+	return p.start, p.image
+}
+
+// ByServiceHost reports whether the process pid that started at start was
+// started by svchost.exe (Windows' service host: the Task Scheduler's
+// tasks), as far as the record can tell.
+func (r *Record) ByServiceHost(pid uint32, start time.Time) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, p := range r.procs[pid] {
+		if p.start.IsZero() || !near(p.start, start) {
+			continue
+		}
+		if par := r.parentOf(p); par != nil {
+			return strings.EqualFold(par.image, "svchost.exe")
+		}
+	}
+	return false
+}
+
 // Exited records that a process exited.
 func (r *Record) Exited(pid uint32, start, exit time.Time) {
 	r.mu.Lock()

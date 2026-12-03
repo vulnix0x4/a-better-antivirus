@@ -162,6 +162,12 @@ type Engine struct {
 	// activity keeps the counts (the app's 30-day chart).
 	Touched   func(at time.Time, quiet bool)
 	touchSeen map[string]bool // (touchCount; under mu)
+	// Armed and TaskBorn are what the service knows about ways around the
+	// administrator prompt (see classify.Classifier's fields of the same
+	// names): who wrote to a hijack point lately, and which scheduled
+	// tasks a stealer made. Set before Configure; nil: not known.
+	Armed    func(id string) string
+	TaskBorn func(image, cmdline string) (string, bool)
 
 	longHolds atomic.Int32 // long checks while held frozen (longHold)
 
@@ -302,7 +308,8 @@ func (e *Engine) Configure(cfg *config.Config, st *config.State) {
 	e.cfg = cfg
 	e.classifier = &classify.Classifier{Env: classify.DefaultEnv(), Ignore: cfg.Ignore,
 		Hash: e.Ops.Hash, CommandLine: e.Ops.CommandLine, UserSession: e.userSession,
-		Ancestors: e.ancestors, Verify: e.Ops.Verify, Environ: procinfo.Environ, Product: provenance.ProductName}
+		Ancestors: e.ancestors, Verify: e.Ops.Verify, Environ: procinfo.Environ, Product: provenance.ProductName,
+		Elevated: e.elevatedNow, Armed: e.Armed, TaskBorn: e.TaskBorn}
 	e.index = baits.Index(st)
 	e.baitNames = map[string]string{}
 	e.baitOwners = map[string]string{}
@@ -380,7 +387,7 @@ func (e *Engine) ownCopy(pid uint32, image string) (self, disguise bool) {
 
 // evasive turns v into a critical verdict because of why.
 func evasive(v classify.Verdict, why string) classify.Verdict {
-	return classify.Verdict{Tier: config.TierCritical, Evasion: true, Swept: v.Swept, Reasons: append([]string{why}, v.Reasons...)}
+	return classify.Verdict{Tier: config.TierCritical, Evasion: true, Elevation: v.Elevation, Swept: v.Swept, Reasons: append([]string{why}, v.Reasons...)}
 }
 
 // DecideInstant runs while a bait opener is paused inside Windows (see package
@@ -457,6 +464,14 @@ func (e *Engine) DecideInstantOpWhy(pid uint32, path string, op detect.Op) (bool
 		}
 	}
 	sig := e.Ops.Verify(image)
+	// Administrator by a way around the prompt (see classify's
+	// ElevatedByTrick): none of an administrator's passes below.
+	if elevated {
+		if t, ok := cls.ElevatedByTrick(pid, image); ok {
+			elevated = false
+			e.Ops.Logf("%s (pid %d) runs as administrator through %s: judged as any other program", image, pid, t.Route)
+		}
+	}
 	if elevated && sig.Unchecked == provenance.UncheckedSlow && !cls.UserWritable(image) {
 		// An administrator's program from a folder only administrators can
 		// write to whose signature couldn't be checked in time: not a
@@ -813,6 +828,10 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 	if oa.Op == detect.OpInject && oa.Inject != nil {
 		baitID, ok = ClientTrap, true
 	}
+	if oa.Op == detect.OpElevate && oa.Elevate != nil {
+		baitID, _ = elevateBait(oa.Elevate)
+		ok = true
+	}
 	if !ok || oa.PID == e.SelfPID {
 		return
 	}
@@ -831,13 +850,16 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 		access = "password"
 	case detect.OpInject:
 		access = "inject"
+	case detect.OpElevate:
+		access = "elevate"
 	default:
 		return
 	}
 	// A trap rather than a file: the clipboard bait, the miner trap, the
-	// fake password window, the watch on Discord's startup file. What the
-	// program did there is the whole verdict, whatever it is.
-	trap := access == "swap" || access == "mine" || access == "password" || access == "inject"
+	// fake password window, the watch on Discord's startup file, the admin
+	// prompt's shortcuts. What the program did there is the whole verdict,
+	// whatever it is.
+	trap := access == "swap" || access == "mine" || access == "password" || access == "inject" || access == "elevate"
 
 	if oa.UserID != "" {
 		e.mu.Lock()
@@ -911,6 +933,10 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 	}
 	if access == "inject" {
 		hit.Name, hit.Access = clientTrapName(oa.Inject), InjectAccess(oa.Inject)
+	}
+	if access == "elevate" {
+		_, hit.Name = elevateBait(oa.Elevate)
+		hit.Path = oa.Elevate.Where
 	}
 	if inc := e.incidents[oa.PID]; !instant && inc != nil && len(swept) >= sweepApps && !inc.alert.Verdict.NoStop &&
 		(inc.alert.Tier != config.TierCritical || inc.alert.Verdict.KeepRunning) {
@@ -1037,6 +1063,9 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 	if access == "inject" {
 		pre = injectVerdict(oa.Inject, image, oa.Path) // the same
 	}
+	if access == "elevate" {
+		pre = elevateVerdict(oa.Elevate) // whatever it is, whoever signed it
+	}
 	// One of your rules covers it: done, unless it used a trick to dodge
 	// detection (decided further down). Only a rule an administrator made for
 	// exactly that covers a trick (`aba ignore add --allow-tricks`), and none
@@ -1156,6 +1185,10 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 	}
 	if access == "password" {
 		v = passwordVerdict(oa.Password)
+	}
+	if access == "elevate" {
+		// The same: nothing legitimate goes around the prompt.
+		v = elevateVerdict(oa.Elevate)
 	}
 	if access == "inject" {
 		v = injectVerdict(oa.Inject, image, oa.Path)
@@ -1389,6 +1422,12 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 				continue
 			}
 			if !e.partOfIt(cls, anc.PID, anc.Image) {
+				if v.Elevation != "" && cls.PassesOn(anc.Image) {
+					// The part of Windows it was started through to skip
+					// the prompt (fodhelper.exe…), still running: what
+					// started that is what's behind it.
+					continue
+				}
 				break
 			}
 			grow(anc.PID, anc.Image)
@@ -2233,7 +2272,12 @@ func ownerSlow(cls *classify.Classifier, image string, ref classify.Bait, sig pr
 // would be critical itself if it had read the bait. A terminal you typed the
 // command into is; Explorer, a signed launcher or anything elevated isn't.
 func (e *Engine) partOfIt(cls *classify.Classifier, pid uint32, image string) bool {
-	if image == "" || !e.touchable(pid, image) || !e.Ops.UserSession(pid) || e.Ops.Elevated(pid) || e.Ops.IsSelf(image) {
+	if image == "" || !e.touchable(pid, image) || !e.Ops.UserSession(pid) || e.Ops.IsSelf(image) {
+		return false
+	}
+	// (An administrator's program isn't, unless it got its rights by a
+	// way around the prompt: see tricked.)
+	if e.Ops.Elevated(pid) && !e.trickedImage(cls, pid, image) {
 		return false
 	}
 	sig := e.Ops.Verify(image)
@@ -2336,7 +2380,7 @@ func (e *Engine) teamVerdict(v classify.Verdict, units []string, programs int) c
 	}
 	why := fmt.Sprintf("%s together read the data of %d different apps within %d minutes (%s), this one among them: a stealer splitting its work up so that no single program looks like one",
 		who, len(units), int(window.Minutes()), strings.Join(names, ", "))
-	return classify.Verdict{Tier: config.TierCritical, Swept: units, Evasion: v.Evasion, Reasons: append([]string{why}, v.Reasons...)}
+	return classify.Verdict{Tier: config.TierCritical, Swept: units, Evasion: v.Evasion, Elevation: v.Elevation, Reasons: append([]string{why}, v.Reasons...)}
 }
 
 // filesUnit stands for all the plain-file baits together (passwords.txt on
@@ -2449,7 +2493,8 @@ func (e *Engine) sweepable(pid uint32) bool {
 		return false
 	}
 	// Once it has exited its elevation can't be checked; it's judged by what it read.
-	return e.Ops.CreateTime(pid) == 0 || !e.Ops.Elevated(pid)
+	// (Administrator by a way around the prompt: no admin tool, see tricked.)
+	return e.Ops.CreateTime(pid) == 0 || !e.Ops.Elevated(pid) || e.tricked(pid)
 }
 
 // liveAncestors are the processes that started pid, parent first, as long
@@ -2484,18 +2529,15 @@ func (e *Engine) ancestors(pid uint32) []procinfo.Ancestor {
 	if len(out) > ancestorDepth {
 		out = out[:ancestorDepth]
 	}
-	for i := range out {
-		e.surrogateCommandLine(&out[i])
-	}
 	if len(out) == ancestorDepth {
-		return out
+		return e.withCommandLines(out)
 	}
 	from, ct := pid, e.Ops.CreateTime(pid)
 	if n := len(out); n > 0 {
 		from, ct = out[n-1].PID, out[n-1].CreateTime
 	}
 	if ct == 0 {
-		return out // (not known which process it was)
+		return e.withCommandLines(out) // (not known which process it was)
 	}
 	for _, a := range e.Ops.Lineage(from, ct) {
 		if len(out) == ancestorDepth {
@@ -2506,21 +2548,7 @@ func (e *Engine) ancestors(pid uint32) []procinfo.Ancestor {
 		a.Exited = a.Exited || a.CreateTime == 0 || e.Ops.CreateTime(a.PID) != a.CreateTime
 		out = append(out, a)
 	}
-	return out
-}
-
-// surrogateCommandLine fills in a running COM surrogate's command line,
-// which says what Windows component it hosts (see classify.Surrogate): one
-// that has exited has it from the record, if at all. Kept only if the
-// process is still the one listed after the read (never someone else's
-// that got its PID).
-func (e *Engine) surrogateCommandLine(a *procinfo.Ancestor) {
-	if a.Exited || a.CmdLine != "" || a.CreateTime == 0 || !classify.Surrogate(a.Image) {
-		return
-	}
-	if cl := e.Ops.CommandLine(a.PID); cl != "" && e.Ops.CreateTime(a.PID) == a.CreateTime {
-		a.CmdLine = cl
-	}
+	return e.withCommandLines(out)
 }
 
 // userSession reports whether pid is an ordinary user's program rather than
@@ -2621,14 +2649,14 @@ func (e *Engine) wreckVerdict(v classify.Verdict, dirs []string, access string) 
 	}
 	why := fmt.Sprintf("it %s files of yours in %d different folders within %d minutes (%s): %s",
 		did, len(dirs), int(window.Minutes()), strings.Join(names, ", "), moral)
-	return classify.Verdict{Tier: config.TierCritical, Reasons: append([]string{why}, v.Reasons...)}
+	return classify.Verdict{Tier: config.TierCritical, Evasion: v.Elevation != "", Elevation: v.Elevation, Reasons: append([]string{why}, v.Reasons...)}
 }
 
 func (e *Engine) sweepVerdict(v classify.Verdict, swept []string) classify.Verdict {
 	names := e.unitNames(swept)
 	why := fmt.Sprintf("it read the data of %d different apps within %d minutes (%s): stealers sweep everything, real apps only touch their own",
 		len(swept), int(window.Minutes()), strings.Join(names, ", "))
-	return classify.Verdict{Tier: config.TierCritical, Swept: swept, Reasons: append([]string{why}, v.Reasons...)}
+	return classify.Verdict{Tier: config.TierCritical, Swept: swept, Evasion: v.Elevation != "", Elevation: v.Elevation, Reasons: append([]string{why}, v.Reasons...)}
 }
 
 // repeatWindow is how long a no-action alert for the same program and bait
@@ -2683,6 +2711,12 @@ func (e *Engine) describe(a *alerts.Alert, v classify.Verdict) {
 		a.Title = "Stealer caught: " + exe + " changed Discord to steal your Discord login"
 	case len(a.Baits) > 0 && a.Baits[0].Access == AccessInjectLoad:
 		a.Title = exe + " changed Discord to load something ABA doesn't know"
+	case len(a.Baits) > 0 && a.Baits[0].Access == "elevate" && v.Tier != config.TierCritical:
+		a.Title = exe + " made itself the program your folders open in"
+	case len(a.Baits) > 0 && a.Baits[0].Access == "elevate" && a.Baits[0].ID == MockFolderTrap:
+		a.Title = "Admin prompt trick caught: " + exe + " tried to make a look-alike Windows folder"
+	case len(a.Baits) > 0 && a.Baits[0].Access == "elevate":
+		a.Title = "Admin prompt trick caught: " + exe + " went to run a program as administrator without asking you"
 	case a.Test && a.Instant:
 		a.Title = "Test detection: " + exe + " was frozen the moment it opened a bait"
 	case a.Test:

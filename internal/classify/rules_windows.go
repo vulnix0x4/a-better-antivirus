@@ -419,6 +419,13 @@ func (c *Classifier) byLauncher(name string, pid uint32, bait Bait, sigNote stri
 		if v, ok := c.bySkipPrompt(name, a, n, loc, through, sigNote); ok {
 			return v, true
 		}
+		if autoElevateHost(n) && c.windowsOwn(a.Image) {
+			// A runtime is never what these start themselves (see
+			// autoElevate): it was put there, to skip the prompt.
+			return Verdict{Tier: config.TierCritical, Evasion: true, Elevation: filepath.Base(a.Image), Reasons: []string{
+				c.trickWhy(name, filepath.Base(a.Image), through, "a part of Windows that runs as administrator without asking you, which malware tricks into starting its own programs ("+c.hijackedBy(n)+")"),
+				sigNote}}, true
+		}
 		between, sig := c.passesOn(a.Image, n, loc)
 		if between {
 			if sig != nil && !a.Exited {
@@ -522,6 +529,10 @@ func (c *Classifier) passesOn(image, n string, loc location) (between bool, sig 
 	case goBetweens[n] && (loc == locSystem || loc == locProgramFiles):
 		return true, nil
 	case c.shim(image):
+		return true, nil
+	case autoElevateHost(n) && loc == locSystem:
+		// (Windows running what your registry told it to, as
+		// administrator: what started it is what's behind it.)
 		return true, nil
 	case runtimes[n]:
 		s := c.Verify(image)

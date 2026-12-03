@@ -349,6 +349,12 @@ type started struct {
 // is often gone by the time what it started reads a bait. Windows' process
 // start reports carry no command line, so it's read from the process
 // itself, at once: a handful of programs, a cheap read each.
+//
+// Also what Windows' service host starts (the Task Scheduler's tasks): a
+// task's command line is what ties a program to the task that started it
+// (see classify's byTask), and what Windows' SilentCleanup task ran with
+// %windir% changed under it is a way around the administrator prompt; the
+// program it started is often gone when what that started reads a bait.
 var commandLineOf = map[string]bool{"dllhost.exe": true}
 
 // keepCommandLine reads and keeps the command line of the process pid that
@@ -356,7 +362,7 @@ var commandLineOf = map[string]bool{"dllhost.exe": true}
 // process (its creation time is checked after the read: never someone
 // else's that got its PID). One that has exited already is left without.
 func keepCommandLine(r *Record, pid uint32, start time.Time, image string) {
-	if !commandLineOf[strings.ToLower(baseName(image))] {
+	if !commandLineOf[strings.ToLower(baseName(image))] && !r.ByServiceHost(pid, start) {
 		return
 	}
 	cl, err := procinfo.CommandLine(pid)

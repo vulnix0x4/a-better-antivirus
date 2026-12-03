@@ -78,6 +78,11 @@ type Verdict struct {
 	// a verdict that something else turns critical (a sweep the agent isn't
 	// exempt from, a trick) is a new verdict without it.
 	NoStop bool `json:"noStop,omitempty"`
+	// Elevation names the way around the administrator prompt the reader
+	// got its rights by ("fodhelper.exe", "CMSTPLUA"…; see
+	// Classifier.ElevatedByTrick): it gets none of the passes ABA gives an
+	// administrator's own programs. Set with Evasion.
+	Elevation string `json:"elevation,omitempty"`
 }
 
 // ScriptHost reports whether name (an executable's file name) runs code it's
@@ -130,6 +135,17 @@ type Classifier struct {
 	// agents_windows.go). Either nil: no agent is recognized on Windows.
 	Environ func(pid uint32) []string
 	Product func(image string) string
+	// Elevated reports whether a process runs as administrator: one that
+	// got there by a way around the prompt is judged for that (see
+	// elevation_windows.go). Nil: not looked at.
+	Elevated func(pid uint32) bool
+	// Armed names who wrote to one of the registry's hijack points (by
+	// HijackPoint ID) lately ("" if no one ABA saw), for the alert about
+	// what got its rights through it. TaskBorn reports whether the
+	// scheduled task that starts image with cmdline was made by a stealer
+	// at work, and says by whom (see TaskCreator). Either nil: not known.
+	Armed    func(id string) string
+	TaskBorn func(image, cmdline string) (why string, ok bool)
 }
 
 // SweepExempt reports whether a reader may go through many apps' baits:
@@ -276,7 +292,16 @@ func (c *Classifier) decide(image string, pid uint32, bait Bait, sig *provenance
 		signer = sig.Signer
 	}
 
+	// Running as administrator because something went around the prompt
+	// for it (see elevation_windows.go): a trick, whatever it is. Only a
+	// rule made for tricks covers it (none from an alert), and the
+	// built-in exceptions still hold (they're where only Windows' own
+	// installer puts them).
+	trick, tricked := c.byTrick(image, pid, sigNoteOf(sig))
 	for _, r := range c.Ignore {
+		if tricked && !r.Tricks {
+			continue
+		}
 		if c.ruleMatches(r, image, pid, bait.ID, signer, sig != nil) {
 			why := "matches your ignore rule"
 			if r.Note != "" {
@@ -292,6 +317,9 @@ func (c *Classifier) decide(image string, pid uint32, bait Bait, sig *provenance
 		if Glob(c.Env.expand(p), image) && (sig == nil || sig.NotItsDoing() || (valid && osVendor(signer))) {
 			return Verdict{Tier: config.TierInfo, Ignored: true, Builtin: true, Reasons: []string{"built-in: antivirus / search indexer"}}
 		}
+	}
+	if tricked {
+		return trick
 	}
 
 	loc := c.Env.locate(image, pid)
@@ -328,10 +356,7 @@ func (c *Classifier) decide(image string, pid uint32, bait Bait, sig *provenance
 			Reasons: []string{"signed program (" + signer + ") doing the standard SDK credential lookup"}}
 	}
 
-	sigNote := "signature not checked yet"
-	if sig != nil {
-		sigNote = sig.String()
-	}
+	sigNote := sigNoteOf(sig)
 
 	// Where the program's own file says too little about who is behind a
 	// read, the operating system's rules judge first: on Linux a shell or a
@@ -359,12 +384,30 @@ func (c *Classifier) decide(image string, pid uint32, bait Bait, sig *provenance
 			if v, ok := c.byLauncher(name, pid, bait, sigNote); ok {
 				return v
 			}
+			// Started by a scheduled task a stealer made (see byTask).
+			if v, ok := c.byTask(image, name, pid, sigNote); ok {
+				return v
+			}
 			return Verdict{Tier: config.TierWarn, Reasons: []string{name + " is a scripting runtime: some script read the bait", sigNote}}
 		}
 		return Verdict{Tier: config.TierCritical, Reasons: []string{"unsigned scripting runtime " + name, sigNote}}
 	}
 
-	return c.byLocation(image, name, pid, loc, sig, sigNote)
+	v := c.byLocation(image, name, pid, loc, sig, sigNote)
+	if v.Tier != config.TierCritical {
+		if tv, ok := c.byTask(image, name, pid, sigNote); ok {
+			return tv
+		}
+	}
+	return v
+}
+
+// sigNoteOf is what a verdict says about the reader's signature.
+func sigNoteOf(sig *provenance.Result) string {
+	if sig == nil {
+		return "signature not checked yet"
+	}
+	return sig.String()
 }
 
 func (c *Classifier) ruleMatches(r config.IgnoreRule, image string, pid uint32, baitID, signer string, sigKnown bool) bool {

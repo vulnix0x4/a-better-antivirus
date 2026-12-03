@@ -1,0 +1,279 @@
+package engine
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/vulnix0x4/a-better-antivirus/internal/alerts"
+	"github.com/vulnix0x4/a-better-antivirus/internal/config"
+	"github.com/vulnix0x4/a-better-antivirus/internal/detect"
+	"github.com/vulnix0x4/a-better-antivirus/internal/procinfo"
+)
+
+const (
+	elFod      = `C:\Windows\System32\fodhelper.exe`
+	elPS       = `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`
+	elCmd      = `C:\Windows\System32\cmd.exe`
+	elExplorer = `C:\Windows\explorer.exe`
+	elSvchost  = `C:\Windows\System32\svchost.exe`
+	elStealer  = `C:\Users\bob\AppData\Local\Temp\x\stealer.exe`
+	elJavaw    = `C:\Users\bob\AppData\Local\java\java\bin\javaw.exe`
+	elPython   = `C:\Users\bob\AppData\Local\Programs\Python\Python312\python.exe`
+)
+
+func elSetup(preset string) (*Engine, *fakeOps) {
+	e, f := setup(preset)
+	for _, img := range []string{elFod, elPS, elCmd, elExplorer, elSvchost} {
+		signed(f, img, "Microsoft Windows")
+	}
+	signed(f, elJavaw, "Eclipse.org Foundation, Inc.")
+	signed(f, elPython, "Python Software Foundation")
+	return e, f
+}
+
+// A stealer has fodhelper.exe start Windows' own PowerShell as
+// administrator, without the prompt (ms-settings), and it reads a bait.
+// Before, an administrator's Microsoft-signed program was left to the event
+// log, and there judged leniently; now it's caught the moment it opens the
+// bait, with the stealer behind it.
+func TestElevatedThroughFodhelperLosesAdminLeniency(t *testing.T) {
+	for _, instant := range []bool{true, false} {
+		e, f := elSetup("balanced")
+		f.images[3100] = elPS
+		f.elevated[3100] = true
+		f.elevated[3000] = true
+		f.parents[3100] = []procinfo.Ancestor{{PID: 3000, Image: elFod, CreateTime: 1}, {PID: 2900, Image: elStealer, CreateTime: 1}, {PID: 100, Image: elExplorer, CreateTime: 1}}
+		f.images[2900] = elStealer
+		e.Armed = func(id string) string {
+			if id == "ms-settings" {
+				return "stealer.exe (through reg.exe)"
+			}
+			return ""
+		}
+		e.Configure(e.cfg, stateWithAll())
+		if instant {
+			e.cfg.InstantFreeze = true
+			ok, why := e.DecideInstantWhy(3100, chromeBait)
+			if !ok {
+				t.Fatalf("must be frozen mid-open: %s", why)
+			}
+			e.HandleOpen(3100, chromeBait, time.Now(), []uint32{3100})
+		} else {
+			e.HandleAccess(ev(3100, elPS, chromeBait, 1))
+		}
+		a := lastAlert(f)
+		if a == nil || a.Tier != config.TierCritical || !a.Did(config.ActionFreeze) || !a.Verdict.Evasion || a.Verdict.Elevation == "" {
+			t.Fatalf("instant %v: %+v", instant, a)
+		}
+		why := strings.Join(a.Verdict.Reasons, " | ")
+		for _, want := range []string{"fodhelper.exe", "without the prompt", "stealer.exe (through reg.exe)"} {
+			if !strings.Contains(why, want) {
+				t.Errorf("instant %v: should say %q: %s", instant, want, why)
+			}
+		}
+		// The stealer behind it is frozen too; fodhelper.exe passed it on.
+		if !hasPID(f.suspended, 2900) || hasPID(f.suspended, 100) {
+			t.Errorf("instant %v: suspended %v", instant, f.suspended)
+		}
+	}
+}
+
+// Windows' PowerShell you ran as administrator yourself (through the
+// prompt: Explorer started it) keeps the leniency it had.
+func TestAdminToolRunThroughThePromptKeepsItsLeniency(t *testing.T) {
+	e, f := elSetup("balanced")
+	e.cfg.InstantFreeze = true
+	f.images[3100] = elPS
+	f.elevated[3100] = true
+	f.parents[3100] = []procinfo.Ancestor{{PID: 100, Image: elExplorer, CreateTime: 1}}
+	e.Configure(e.cfg, stateWithAll())
+	if ok, why := e.DecideInstantWhy(3100, chromeBait); ok {
+		t.Fatalf("an administrator's own PowerShell frozen mid-open: %s", why)
+	}
+}
+
+// Windows' SilentCleanup task, run with %windir% changed under it, starts
+// the stealer's command as administrator: a signed Python reading a bait
+// is caught for it, whatever started it.
+func TestSilentCleanupPayloadIsCaught(t *testing.T) {
+	e, f := elSetup("balanced")
+	f.images[4100] = elPython
+	f.elevated[4100] = true
+	f.lineage[4100] = []procinfo.Ancestor{
+		{PID: 4000, Image: elCmd, CreateTime: 9, Exited: true, CmdLine: `cmd /c C:\Users\bob\AppData\Local\Programs\Python\Python312\python.exe C:\Users\bob\AppData\Local\Temp\s.py &REM \system32\cleanmgr.exe /autoclean /d C:`},
+		{PID: 900, Image: elSvchost, CreateTime: 1},
+	}
+	f.gone[4000] = true
+	e.Configure(e.cfg, stateWithAll())
+	e.HandleAccess(ev(4100, elPython, chromeBait, 1))
+	a := only(f)
+	if a == nil || a.Tier != config.TierCritical || !a.Did(config.ActionFreeze) || !strings.Contains(strings.Join(a.Verdict.Reasons, " "), "Disk Cleanup") {
+		t.Fatalf("%+v", a)
+	}
+	if hasPID(f.suspended, 900) {
+		t.Errorf("the service host frozen: %v", f.suspended)
+	}
+}
+
+// BigoApp's Java, started at sign-in by the task BigoApp made while it ran
+// as administrator through a trick: after a restart, with the app long
+// gone, the Java is judged like it (issue #101).
+func TestProgramStartedByAStealersTaskIsCaught(t *testing.T) {
+	e, f := elSetup("balanced")
+	f.images[5100] = elJavaw
+	f.elevated[5100] = true
+	f.cmdlines[5100] = `"` + elJavaw + `" -jar C:\Users\bob\AppData\Local\java\app.jar`
+	f.parents[5100] = []procinfo.Ancestor{{PID: 900, Image: elSvchost, CreateTime: 1}}
+	e.TaskBorn = func(image, cmdline string) (string, bool) {
+		if strings.EqualFold(image, elJavaw) && strings.Contains(cmdline, "app.jar") {
+			return "was made by BigoApp.exe while it ran as administrator without the prompt (through CMSTPLUA)", true
+		}
+		return "", false
+	}
+	e.Configure(e.cfg, stateWithAll())
+	e.HandleAccess(ev(5100, elJavaw, chromeBait, 1))
+	a := only(f)
+	if a == nil || a.Tier != config.TierCritical || !a.Did(config.ActionFreeze) {
+		t.Fatalf("%+v", a)
+	}
+	if why := strings.Join(a.Verdict.Reasons, " | "); !strings.Contains(why, "scheduled task") || !strings.Contains(why, "BigoApp.exe") {
+		t.Errorf("reasons: %s", why)
+	}
+	if hasPID(f.suspended, 900) {
+		t.Errorf("the Task Scheduler frozen: %v", f.suspended)
+	}
+
+	// A task nobody bad made: the same Java is judged as before.
+	e2, f2 := elSetup("balanced")
+	f2.images[5100] = elJavaw
+	f2.cmdlines[5100] = f.cmdlines[5100]
+	f2.parents[5100] = f.parents[5100]
+	e2.TaskBorn = func(string, string) (string, bool) { return "", false }
+	e2.Configure(e2.cfg, stateWithAll())
+	e2.HandleAccess(ev(5100, elJavaw, chromeBait, 1))
+	if a := only(f2); a == nil || a.Tier == config.TierCritical {
+		t.Fatalf("a task nobody bad made: %+v", a)
+	}
+}
+
+func elevate(pid uint32, image string, el *detect.Elevate) *detect.Access {
+	return &detect.Access{PID: pid, Image: image, Op: detect.OpElevate, Time: time.Now(), Path: el.Where, Elevate: el}
+}
+
+// Writing a command at fodhelper.exe's hijack point: caught at once,
+// whoever wrote it and whatever rule trusts it.
+func TestHijackWriterIsCaught(t *testing.T) {
+	e, f := elSetup("balanced")
+	signed(f, elStealer, "Some Publisher")
+	e.cfg.Ignore = []config.IgnoreRule{{Path: elStealer}, {Signer: "Some Publisher"}}
+	e.Configure(e.cfg, stateWithAll())
+	f.images[2900] = elStealer
+	e.HandleAccess(elevate(2900, elStealer, &detect.Elevate{Point: "ms-settings", Where: `HKCU\Software\Classes\ms-settings\Shell\Open\command`,
+		Data: `C:\Users\bob\AppData\Local\Temp\x\stealer.exe --admin`, Writer: "reg.exe", Removed: true}))
+	a := only(f)
+	if a == nil || a.Tier != config.TierCritical || !a.Did(config.ActionFreeze) || !a.Verdict.Evasion {
+		t.Fatalf("%+v", a)
+	}
+	if a.Title != "Admin prompt trick caught: stealer.exe went to run a program as administrator without asking you" {
+		t.Errorf("title %q", a.Title)
+	}
+	if len(a.Baits) != 1 || a.Baits[0].ID != ElevationTrap || a.Baits[0].Access != "elevate" || !strings.Contains(a.Baits[0].Path, "ms-settings") {
+		t.Errorf("hit %+v", a.Baits)
+	}
+	why := strings.Join(a.Verdict.Reasons, " | ")
+	for _, want := range []string{"fodhelper.exe and ComputerDefaults.exe", "stealer.exe --admin", "through reg.exe", "ABA took it out again"} {
+		if !strings.Contains(why, want) {
+			t.Errorf("should say %q: %s", want, why)
+		}
+	}
+	if a.Kind != alerts.KindRead || len(alerts.Answers(a, f.state)) == 0 {
+		t.Errorf("kind %s answers %v", a.Kind, alerts.Answers(a, f.state))
+	}
+	for _, ans := range alerts.Answers(a, f.state) {
+		if ans == "trust" {
+			t.Error("trust offered for a trick")
+		}
+	}
+}
+
+// A file manager making itself the program folders open in: told, nothing
+// stopped.
+func TestFileManagerAtTheFolderPointIsOnlyTold(t *testing.T) {
+	e, f := elSetup("balanced")
+	opus := `C:\Program Files\GPSoftware\Directory Opus\dopus.exe`
+	signed(f, opus, "GPSoftware")
+	f.images[2950] = opus
+	e.HandleAccess(elevate(2950, opus, &detect.Elevate{Point: "folder", Where: `HKCU\Software\Classes\Folder\shell\open\command`, Data: `"` + opus + `" "%1"`, Warn: true}))
+	a := only(f)
+	if a == nil || a.Tier != config.TierWarn || a.Did(config.ActionFreeze) || len(f.suspended) != 0 {
+		t.Fatalf("%+v suspended %v", a, f.suspended)
+	}
+	if !strings.HasPrefix(a.Title, "dopus.exe made itself the program your folders open in") {
+		t.Errorf("title %q", a.Title)
+	}
+}
+
+// What a folder command runs decides whether it's a file manager.
+func TestFolderCommandBad(t *testing.T) {
+	e, f := elSetup("balanced")
+	opus := `C:\Program Files\GPSoftware\Directory Opus\dopus.exe`
+	signed(f, opus, "GPSoftware")
+	for cmd, want := range map[string]bool{
+		`"` + opus + `" "%1"`:                     false,
+		`explorer.exe`:                            false,
+		`cmd.exe /c start C:\u\p.exe`:             true,
+		`powershell -w hidden -enc AAAA`:          true,
+		`C:\Users\bob\AppData\Local\Temp\x\p.exe`: true, // nothing vouches for it
+		`mshta.exe http://example.invalid/x.hta`:  true,
+		`p.exe`:                                   true,
+		``:                                        true,
+		`C:\Windows\System32\rundll32.exe x.dll,Main`: true,
+	} {
+		if bad, why := e.FolderCommandBad(cmd); bad != want || (bad && why == "") {
+			t.Errorf("FolderCommandBad(%q) = %v %q", cmd, bad, why)
+		}
+	}
+}
+
+// Trying to write in the look-alike Windows folder.
+func TestMockFolderAttemptIsCaught(t *testing.T) {
+	e, f := elSetup("balanced")
+	f.images[2900] = elStealer
+	e.HandleAccess(elevate(2900, elStealer, &detect.Elevate{Point: detect.MockFolder, Where: `C:\Windows `, Data: `C:\Windows \System32\WinSAT.exe`, Refused: true}))
+	a := only(f)
+	if a == nil || a.Tier != config.TierCritical || !a.Did(config.ActionFreeze) {
+		t.Fatalf("%+v", a)
+	}
+	if a.Baits[0].ID != MockFolderTrap || !strings.Contains(a.Title, "look-alike Windows folder") {
+		t.Errorf("%q %+v", a.Title, a.Baits)
+	}
+	why := strings.Join(a.Verdict.Reasons, " | ")
+	if !strings.Contains(why, "WinSAT.exe") || !strings.Contains(why, "Windows refused it") {
+		t.Errorf("reasons %s", why)
+	}
+}
+
+// A task's maker, judged from what it was and what started it.
+func TestTaskMadeBy(t *testing.T) {
+	e, f := elSetup("balanced")
+	schtasks := `C:\Windows\System32\schtasks.exe`
+	signed(f, schtasks, "Microsoft Windows")
+	f.images[2900] = elStealer
+	f.images[6000] = schtasks
+	f.parents[6000] = []procinfo.Ancestor{{PID: 2900, Image: elStealer, CreateTime: 1}, {PID: 100, Image: elExplorer, CreateTime: 1}}
+	e.Configure(e.cfg, stateWithAll())
+	why, bad := e.TaskMadeBy(6000, 1, schtasks)
+	if !bad || !strings.Contains(why, "stealer.exe") {
+		t.Fatalf("a stealer's task: %v %q", bad, why)
+	}
+	// Chrome's updater making its task: nothing.
+	upd := `C:\Program Files (x86)\Google\GoogleUpdater\updater.exe`
+	signed(f, upd, "Google LLC")
+	f.images[6100] = upd
+	f.elevated[6100] = true
+	f.parents[6100] = []procinfo.Ancestor{{PID: 900, Image: elSvchost, CreateTime: 1}}
+	if why, bad := e.TaskMadeBy(6100, 1, upd); bad {
+		t.Fatalf("Chrome's updater: %q", why)
+	}
+}

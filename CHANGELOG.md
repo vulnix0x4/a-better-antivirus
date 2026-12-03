@@ -101,6 +101,26 @@
 - Still unseen: a program reading the whole drive raw, sector by sector, names no file at all. Details in
   [docs/discord-injection.md](docs/discord-injection.md#what-aba-cant-see).
 
+**Traps for malware that skips the admin prompt (Windows)**
+
+- Malware gets administrator rights without Windows asking you by abusing a few of Windows' own programs that are
+  trusted to skip the prompt (fodhelper, ComputerDefaults, sdclt, slui, eventvwr, WSReset, the SilentCleanup task):
+  it writes a command where one of them looks for what to run, then starts it. ABA now watches those places in
+  every signed-in person's registry. A program that writes a command there is frozen and cut off at once, whoever
+  signed it, and the command is taken out again. Nothing you install writes there; a file manager that makes itself
+  the program your folders open in (as Directory Opus or XYplorer do) only gets a heads-up.
+- ABA keeps a locked, hidden look-alike Windows folder (`C:\Windows \`, with a space), so the trick of copying
+  Windows programs into a fake Windows folder can't work, and a program that tries is frozen.
+- A program that got administrator rights through one of those tricks (or through CMSTPLUA and the other Windows
+  parts from #114) no longer gets the leniency an administrator's programs get: reading a bait, it's frozen the
+  moment it opens it, with the program that set the trick up.
+- A scheduled task made by a program ABA judges malware, or by one running as administrator through such a trick,
+  is remembered (across restarts). What that task starts later and reads a bait is judged like the task's maker:
+  BigoApp's Java, started as administrator at every sign-in by the task the app made (#101), is now frozen after a
+  restart too. Tasks made by installers and updaters are never remembered.
+- What this changes on your PC, and the gaps that remain: [docs/admin-prompt-traps.md](docs/admin-prompt-traps.md).
+  Uninstalling puts everything back.
+
 **Java started by a fake app that has already closed, or made administrator without the prompt, is caught too (Windows)**
 
 - Since v0.11.1, Java or Python started by an unsigned program in your folders is frozen the moment it opens a bait.

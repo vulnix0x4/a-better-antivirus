@@ -253,3 +253,37 @@ func TestStartOf(t *testing.T) {
 		t.Fatal("named a process the record can't be sure of")
 	}
 }
+
+// What the Task Scheduler (in a service host) starts is told apart from
+// what a program started, for the command lines kept (see keepCommandLine).
+func TestByServiceHost(t *testing.T) {
+	r := New()
+	r.now = func() time.Time { return at(0) }
+	r.Started(800, 600, t0.Add(-time.Hour), `C:\Windows\System32\svchost.exe`)
+	r.Started(100, 90, t0.Add(-time.Hour), explorer)
+	r.Began(at(0), nil)
+	r.now = func() time.Time { return at(30) }
+	r.StartedSeq(900, 800, at(5), `C:\Windows\System32\cmd.exe`, 51, 0)
+	r.StartedSeq(901, 100, at(6), `C:\Windows\System32\cmd.exe`, 52, 0)
+	if !r.ByServiceHost(900, at(5)) {
+		t.Error("a task's program: not seen as started by the service host")
+	}
+	if r.ByServiceHost(901, at(6)) {
+		t.Error("a program Explorer started: taken for a task's")
+	}
+	if r.ByServiceHost(900, at(9)) {
+		t.Error("another process with that PID: taken for it")
+	}
+	// Who had a PID at a moment, after it has exited.
+	r.Exited(900, at(5), at(7))
+	r.StartedSeq(900, 100, at(20), `C:\Windows\System32\notepad.exe`, 53, 0)
+	if st, img := r.RunningAt(900, at(6)); !st.Equal(at(5)) || img != `C:\Windows\System32\cmd.exe` {
+		t.Errorf("RunningAt(900, 6s) = %v %q", st, img)
+	}
+	if st, img := r.RunningAt(900, at(21)); !st.Equal(at(20)) || img != `C:\Windows\System32\notepad.exe` {
+		t.Errorf("RunningAt(900, 21s) = %v %q", st, img)
+	}
+	if st, _ := r.RunningAt(4242, at(6)); !st.IsZero() {
+		t.Error("a PID never heard of: known")
+	}
+}

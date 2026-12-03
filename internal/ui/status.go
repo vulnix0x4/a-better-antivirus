@@ -533,6 +533,8 @@ func AlertDetail(a *alerts.Alert) string {
 			switch {
 			case a.Kind == alerts.KindMiner || (len(a.Baits) > 0 && a.Baits[0].Access == "mine"):
 				when = "after it logged in to mine"
+			case len(a.Baits) > 0 && a.Baits[0].Access == "elevate":
+				when = "after it went around the admin prompt"
 			case a.Kind == alerts.KindClipper || (len(a.Baits) > 0 && a.Baits[0].Access == "swap"):
 				when = "after it swapped the address"
 			case a.Kind == alerts.KindPassword:
