@@ -103,6 +103,7 @@ func (s *server) clientHealth(cfg *config.Config, add func(name string, ok bool,
 		clientWork.told = map[string]bool{}
 	}
 	found, bad := 0, 0
+	var crit, warn []alerts.ClientFix // to alert about: one alert each, however many files
 	for _, u := range clientPeople(cfg) {
 		o := clientIO(u)
 		for _, f := range clientfix.Find(u, runtime.GOOS, nil) {
@@ -126,7 +127,7 @@ func (s *server) clientHealth(cfg *config.Config, add func(name string, ok bool,
 					continue
 				}
 				clientWork.told[key] = true
-				s.clientAlert(fix, config.TierCritical)
+				crit = append(crit, fix)
 			case clientfix.Loader:
 				key := f.Path + "|" + clientfix.Sum(seen.Data)
 				if clientWork.told[key] {
@@ -134,9 +135,15 @@ func (s *server) clientHealth(cfg *config.Config, add func(name string, ok bool,
 				}
 				clientWork.told[key] = true
 				s.log.Printf("discord check: %s loads %s", f.Path, strings.Join(seen.Loads, ", "))
-				s.clientAlert(clientfix.Fix(seen, time.Now()), config.TierWarn)
+				warn = append(warn, clientfix.Fix(seen, time.Now()))
 			}
 		}
+	}
+	if len(crit) > 0 {
+		s.clientAlert(crit, config.TierCritical)
+	}
+	if len(warn) > 0 {
+		s.clientAlert(warn, config.TierWarn)
 	}
 	switch {
 	case found == 0:
@@ -147,24 +154,27 @@ func (s *server) clientHealth(cfg *config.Config, add func(name string, ok bool,
 	}
 }
 
-// clientAlert raises the alert for a changed Discord found with no program
-// caught for it.
-func (s *server) clientAlert(fix alerts.ClientFix, tier config.Tier) {
-	title := fix.Client + " was changed to steal your Discord login"
-	summary := clientfix.Line(fix) + " Whatever changed it wasn't caught doing it (it ran before ABA, or while ABA wasn't watching): a stealer has been on this " + platform.PC + "."
+// clientAlert raises the alert for changed Discord files found with no
+// program caught for them.
+func (s *server) clientAlert(fixes []alerts.ClientFix, tier config.Tier) {
+	app := fixes[0].Client
+	var lines []string
+	var hits []alerts.BaitHit
+	for _, f := range fixes {
+		lines = append(lines, clientfix.Line(f))
+		hits = append(hits, alerts.BaitHit{ID: engine.ClientTrap, Name: engine.ClientTrapName(f.Client), Path: f.Path, Access: "inject", Time: f.Time})
+	}
+	title := app + " was changed to steal your Discord login"
+	summary := strings.Join(lines, " ") + " Whatever changed it wasn't caught doing it (it ran before ABA, or while ABA wasn't watching): a stealer has been on this " + platform.PC + "."
 	if tier != config.TierCritical {
-		title = fix.Client + " was changed to load something ABA doesn't know"
-		summary = clientfix.Line(fix) + " If you didn't just install a Discord mod, reinstall Discord and change your Discord password."
+		title = app + " was changed to load something ABA doesn't know"
+		summary = strings.Join(lines, " ") + " If you didn't just install a Discord mod, reinstall Discord and change your Discord password."
 	}
-	if steps := clientfix.Steps([]alerts.ClientFix{fix}); len(steps) > 0 && tier == config.TierCritical {
-		summary += " " + strings.Join(steps, " ")
-	}
-	a := s.eng.SystemAlert(alerts.KindRead, tier, title, summary, []alerts.BaitHit{{ID: engine.ClientTrap,
-		Name: engine.ClientTrapName(fix.Client), Path: fix.Path, Access: "inject", Time: fix.Time}})
+	a := s.eng.SystemAlert(alerts.KindRead, tier, title, summary, hits)
 	if a != nil && tier == config.TierCritical {
 		// Its report: what was found, and what to do first.
-		a.Autopsy = &alerts.Autopsy{Started: fix.Time, Finished: time.Now()}
-		clientfix.Apply(a.Autopsy, []alerts.ClientFix{fix})
+		a.Autopsy = &alerts.Autopsy{Started: fixes[0].Time, Finished: time.Now()}
+		clientfix.Apply(a.Autopsy, fixes)
 		s.SaveAlert(a)
 	}
 }

@@ -120,9 +120,22 @@ func Restore(s Seen, o IO) alerts.ClientFix {
 // keep saves the changed file in a folder of its own under dir.
 func keep(s Seen, dir string, now time.Time) (string, error) {
 	sum := Sum(s.Data)
-	d := filepath.Join(dir, "discord-"+now.Format("20060102-150405")+"-"+sum[:8])
-	if err := os.MkdirAll(d, 0o700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
+	}
+	// A folder of its own, never one already there (two files changed the
+	// same way are found in the same second).
+	base := filepath.Join(dir, "discord-"+now.Format("20060102-150405")+"-"+sum[:8])
+	d := base
+	for n := 2; ; n++ {
+		err := os.Mkdir(d, 0o700)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, os.ErrExist) || n > 99 {
+			return "", err
+		}
+		d = fmt.Sprintf("%s-%d", base, n)
 	}
 	// (As text: nobody should run it by double-clicking it.)
 	if err := os.WriteFile(filepath.Join(d, "startup-file.txt"), s.Data, 0o600); err != nil {

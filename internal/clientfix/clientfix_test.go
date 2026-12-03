@@ -249,6 +249,18 @@ func TestRestore(t *testing.T) {
 		t.Fatalf("words: %q %q", Line(f), Steps([]alerts.ClientFix{f}))
 	}
 
+	// A second file changed the same way, found in the same second: its own
+	// folder.
+	p2 := `C:\Users\Ann\AppData\Local\Discord\app-1\modules\core-999\core\start.js`
+	m.files[p2] = []byte(evil)
+	f2 := Restore(Look(File{Client: "Discord", Path: p2}, o), o)
+	if f2.Evidence == f.Evidence || !strings.HasSuffix(f2.Evidence, "-2") {
+		t.Fatalf("evidence folders %q %q", f.Evidence, f2.Evidence)
+	}
+	if about2, _ := os.ReadFile(filepath.Join(f2.Evidence, "about.txt")); !strings.Contains(string(about2), "core-999") {
+		t.Fatalf("about.txt 2: %s", about2)
+	}
+
 	// Can't write: the evidence is still kept, and it says so.
 	m = &memIO{files: map[string][]byte{p: []byte(evil)}, writeErr: errors.New("Access is denied.")}
 	f = Restore(Look(File{Client: "Discord", Path: p}, m.io(t.TempDir())), m.io(t.TempDir()))
