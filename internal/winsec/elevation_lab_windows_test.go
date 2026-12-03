@@ -77,13 +77,11 @@ func TestLabKeyAuditLogsWritesToNewKeys(t *testing.T) {
 	}
 }
 
-// A lab check, as above: the rule only the keys made right under the
-// Classes key get (SetKeyAuditChildren) logs a key made under such a key
-// (4663, "Create sub-key", with the process), however the path is made:
-// reg.exe, or one call that makes every level (as a program's
-// RegCreateKeyEx does). Keys deeper down, and keys made under keys that
-// were there before, aren't logged.
-func TestLabChildRuleLogsTheTopOfNewPaths(t *testing.T) {
+// A lab check, as above: a key made under the Classes key after the rule
+// inherits it, with the keys made under it; StripInheritedKeyAudit takes
+// that copy off one such key and the keys below it, so writes there aren't
+// logged, while another such key still logs its writes.
+func TestLabStripInheritedRule(t *testing.T) {
 	if os.Getenv("ABA_LAB") != "1" || !IsElevated() {
 		t.Skip("lab only: ABA_LAB=1, as administrator")
 	}
@@ -100,56 +98,58 @@ func TestLabChildRuleLogsTheTopOfNewPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := sid + "_Classes"
-	had, _ := HasKeyAudit(root, KeyCreateSubKey, true)
-	if err := SetKeyAuditChildren(root, KeyCreateSubKey); err != nil {
+	had, _ := HasKeyAudit(root, KeySetValue, true)
+	if err := SetKeyAudit(root, KeySetValue, true); err != nil {
 		t.Fatal(err)
 	}
 	if !had {
 		defer func() {
-			if err := ClearKeyAudit(root, KeyCreateSubKey, true); err != nil {
+			if err := ClearKeyAudit(root, KeySetValue, true); err != nil {
 				t.Error(err)
 			}
 		}()
 	}
 	n := time.Now().UnixNano() % 100000
-	byReg, byAPI := fmt.Sprintf("aba-lab-r%d", n), fmt.Sprintf("aba-lab-a%d", n)
-	start := time.Now().Add(-time.Second)
-	if out, err := exec.Command("reg.exe", "add", `HKCU\Software\Classes\`+byReg+`\Shell\Open\command`, "/ve", "/d", `C:\lab\payload.exe`, "/f").CombinedOutput(); err != nil {
-		t.Fatalf("reg add: %v %s", err, out)
-	}
-	k, _, err := registry.CreateKey(registry.CURRENT_USER, `Software\Classes\`+byAPI+`\Shell\Open\command`, registry.SET_VALUE)
-	if err != nil {
-		t.Fatal(err)
-	}
-	k.SetStringValue("", `C:\lab\payload.exe`)
-	k.Close()
-	for _, name := range []string{byReg, byAPI} {
-		for _, p := range []string{`\Shell\Open\command`, `\Shell\Open`, `\Shell`, ""} {
-			defer registry.DeleteKey(registry.CURRENT_USER, `Software\Classes\`+name+p)
+	keep, strip := fmt.Sprintf("aba-lab-keep%d", n), fmt.Sprintf("aba-lab-strip%d", n)
+	mk := func(path string) registry.Key {
+		k, _, err := registry.CreateKey(registry.CURRENT_USER, `Software\Classes\`+path, registry.SET_VALUE)
+		if err != nil {
+			t.Fatal(err)
 		}
+		return k
 	}
-	// A key made under a key there before the rule: not logged.
-	if k, _, err := registry.CreateKey(registry.CURRENT_USER, `Software\Classes\Local Settings\aba-lab-old`, registry.SET_VALUE); err == nil {
+	mk(keep + `\Shell\Open\command`).Close()
+	mk(strip + `\Sub\Deeper`).Close()
+	defer func() {
+		for _, p := range []string{keep + `\Shell\Open\command`, keep + `\Shell\Open`, keep + `\Shell`, keep, strip + `\Sub\Deeper`, strip + `\Sub`, strip} {
+			registry.DeleteKey(registry.CURRENT_USER, `Software\Classes\`+p)
+		}
+	}()
+	changed, err := StripInheritedKeyAudit(root+`\`+strip, KeySetValue)
+	if err != nil || changed != 3 {
+		t.Errorf("stripped %d key(s) (want 3): %v", changed, err)
+	}
+	if again, _ := StripInheritedKeyAudit(root+`\`+strip, KeySetValue); again != 0 {
+		t.Errorf("stripped again: %d", again)
+	}
+	start := time.Now().Add(-time.Second)
+	for _, p := range []string{keep + `\Shell\Open\command`, strip + `\Sub\Deeper`, strip} {
+		k := mk(p)
+		k.SetStringValue("", `C:\lab\payload.exe`)
 		k.Close()
-		defer registry.DeleteKey(registry.CURRENT_USER, `Software\Classes\Local Settings\aba-lab-old`)
 	}
 	time.Sleep(3 * time.Second)
-	q := fmt.Sprintf("*[System[(EventID=4657 or EventID=4663) and TimeCreated[@SystemTime>='%s']]]", start.UTC().Format("2006-01-02T15:04:05.000Z"))
+	q := fmt.Sprintf("*[System[(EventID=4657) and TimeCreated[@SystemTime>='%s']]]", start.UTC().Format("2006-01-02T15:04:05.000Z"))
 	ev, err := exec.Command("wevtutil.exe", "qe", "Security", "/q:"+q, "/f:text").CombinedOutput()
 	if err != nil {
 		t.Fatalf("wevtutil: %v %s", err, ev)
 	}
 	t.Logf("events:\n%s", ev)
 	s := string(ev)
-	for _, name := range []string{byReg, byAPI} {
-		if !strings.Contains(s, `_Classes\`+name+"\r\n") {
-			t.Errorf("%s: no event for a key made under it", name)
-		}
-		if strings.Contains(s, name+`\Shell`) {
-			t.Errorf("%s: a deeper key was logged too", name)
-		}
+	if !strings.Contains(s, keep+`\Shell\Open\command`) {
+		t.Errorf("no 4657 for the key that keeps the rule")
 	}
-	if strings.Contains(s, "Local Settings") {
-		t.Errorf("a key made under an old key was logged")
+	if strings.Contains(s, strip) {
+		t.Errorf("a write under the stripped key was logged")
 	}
 }

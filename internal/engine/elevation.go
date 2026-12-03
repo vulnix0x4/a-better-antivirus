@@ -168,9 +168,6 @@ func elevateVerdict(el *detect.Elevate) classify.Verdict {
 		switch {
 		case el.Warn:
 			reasons = append(reasons, "it made itself the program that opens your folders ("+el.Where+"). File managers that replace Explorer do that, and so does malware, to have Windows' backup tool (sdclt.exe) run it as administrator without asking you. If you just installed or set up a file manager, this is it")
-		case el.Gone && el.Data == "":
-			reasons = append(reasons, "it made the keys of "+el.Where+", where "+hosts+" (part of Windows, run as administrator without asking you) look for what to run: a way around the administrator prompt that only malware takes",
-				"what it put there was gone again by the time ABA looked: malware cleans up once the trick has worked")
 		default:
 			reasons = append(reasons, "it wrote a command into "+el.Where+", where "+hosts+" (part of Windows, run as administrator without asking you) look for what to run: a way around the administrator prompt that only malware takes")
 		}
@@ -257,11 +254,6 @@ func (e *Engine) trickStarted(oa *detect.Access) (prog string, pids []uint32) {
 	prog = el.Program
 	if prog == "" {
 		prog = elevtrap.Program(el.Data)
-	}
-	if prog == "" && el.Gone {
-		// What it put there is gone: malware that cleans up has Windows
-		// start a copy of itself, as Blank Grabber does.
-		prog = oa.Image
 	}
 	if cls == nil || prog == "" || !filepath.IsAbs(prog) || classify.ScriptHost(filepath.Base(prog)) || cls.SystemBinary(prog) || e.Ops.IsSelf(prog) {
 		return prog, nil

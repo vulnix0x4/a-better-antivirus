@@ -393,7 +393,7 @@ func TestExitedWriterNeverFrozenByItsPID(t *testing.T) {
 	f.running[elStealer] = []uint32{2910}
 	a := &detect.Access{PID: 2900, Created: ft(now.Add(-time.Minute)), Image: elStealer, Op: detect.OpElevate, Time: now,
 		Path:    `HKCU\Software\Classes\ms-settings\Shell\Open\command`,
-		Elevate: &detect.Elevate{Point: "ms-settings", Where: `HKCU\Software\Classes\ms-settings\Shell\Open\command`, Gone: true}}
+		Elevate: &detect.Elevate{Point: "ms-settings", Where: `HKCU\Software\Classes\ms-settings\Shell\Open\command`, Data: elStealer}}
 	e.HandleAccess(a)
 	al := only(f)
 	if al == nil || al.Tier != config.TierCritical {
@@ -409,7 +409,7 @@ func TestExitedWriterNeverFrozenByItsPID(t *testing.T) {
 		t.Errorf("process %+v: want the stealer, exited", al.Process)
 	}
 	why := strings.Join(al.Verdict.Reasons, " | ")
-	for _, want := range []string{"it made the keys of", "gone again by the time ABA looked"} {
+	for _, want := range []string{"it wrote a command into", "the command it put there: " + elStealer} {
 		if !strings.Contains(why, want) {
 			t.Errorf("should say %q: %s", want, why)
 		}

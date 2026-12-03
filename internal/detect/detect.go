@@ -112,9 +112,6 @@ type Elevate struct {
 	// Program is the program the command runs, with its %VARIABLES% filled
 	// in as Windows would for the person ("" where it isn't known).
 	Program string
-	// Gone: the keys were made, but what was put there was gone again by
-	// the time ABA looked (malware cleans up once the trick has worked).
-	Gone bool
 }
 
 // MockFolder is Elevate.Point for the look-alike Windows folder

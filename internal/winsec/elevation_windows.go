@@ -7,10 +7,11 @@ package winsec
 //
 // A registry audit rule is set on the key alone (RegSetKeySecurity), never
 // passed on to the keys already below it: your Classes key has thousands,
-// and some (Explorer's folder views) are written all day. One that only
-// the keys made right under a key get (SetKeyAuditChildren) is how a key
-// that doesn't exist yet (where a way around the admin prompt starts) is
-// heard being made under, without ABA ever making it.
+// and some (Explorer's folder views) are written all day. One that keys
+// made later inherit is how a key that doesn't exist yet (where a way
+// around the admin prompt writes) is audited the moment it's made, without
+// ABA ever making it; StripInheritedKeyAudit takes the inherited copy off
+// a key made later that isn't one of those.
 
 import (
 	"errors"
@@ -85,6 +86,20 @@ func keySACL(k registry.Key) (*windows.ACL, error) {
 // mask, inherited by new keys or not) in acl. Copies a key inherited
 // aren't ABA's rule (they go when it goes).
 func keyACEs(acl *windows.ACL, mask uint32, inherit bool) []uint32 {
+	return aceIndexes(acl, mask, func(f uint8) bool {
+		return f&windows.INHERITED_ACE == 0 && (f&windows.CONTAINER_INHERIT_ACE != 0) == inherit
+	})
+}
+
+// inheritedACEs lists the indexes of the copies of ABA's rule (mask) that
+// acl's key inherited from the key above it.
+func inheritedACEs(acl *windows.ACL, mask uint32) []uint32 {
+	return aceIndexes(acl, mask, func(f uint8) bool { return f&windows.INHERITED_ACE != 0 })
+}
+
+// aceIndexes lists the indexes of the audit entries in acl for Everyone's
+// successful uses of exactly mask whose flags pass want.
+func aceIndexes(acl *windows.ACL, mask uint32, want func(flags uint8) bool) []uint32 {
 	if acl == nil {
 		return nil
 	}
@@ -102,8 +117,7 @@ func keyACEs(acl *windows.ACL, mask uint32, inherit bool) []uint32 {
 		if ace.Header.AceType != systemAuditAceType || uint32(ace.Mask) != mask {
 			continue
 		}
-		f := ace.Header.AceFlags
-		if f&successfulAccessAceFlag == 0 || f&windows.INHERITED_ACE != 0 || (f&windows.CONTAINER_INHERIT_ACE != 0) != inherit {
+		if f := ace.Header.AceFlags; f&successfulAccessAceFlag == 0 || !want(f) {
 			continue
 		}
 		if (*windows.SID)(unsafe.Pointer(&ace.SidStart)).Equals(everyone) {
@@ -137,14 +151,6 @@ func SetKeyAudit(path string, mask uint32, inherit bool) error {
 		flags = windows.CONTAINER_INHERIT_ACE
 	}
 	return setKeyAudit(path, mask, inherit, flags)
-}
-
-// SetKeyAuditChildren adds a rule to HKEY_USERS\path that only the keys
-// made right under it from now on get (not path itself, nor the keys made
-// under those): successful uses of mask on such a key are logged.
-// ClearKeyAudit(path, mask, true) takes it off.
-func SetKeyAuditChildren(path string, mask uint32) error {
-	return setKeyAudit(path, mask, true, windows.CONTAINER_INHERIT_ACE|windows.NO_PROPAGATE_INHERIT_ACE|windows.INHERIT_ONLY_ACE)
 }
 
 func setKeyAudit(path string, mask uint32, inherit bool, flags uint32) error {
@@ -212,14 +218,9 @@ func ClearKeyAudit(path string, mask uint32, inherit bool) error {
 	if len(idx) == 0 {
 		return nil
 	}
-	size := *(*uint16)(unsafe.Add(unsafe.Pointer(sacl), 2))
-	buf := make([]uint64, (int(size)+7)/8)
-	copy(unsafe.Slice((*byte)(unsafe.Pointer(&buf[0])), int(size)), unsafe.Slice((*byte)(unsafe.Pointer(sacl)), int(size)))
-	acl := (*windows.ACL)(unsafe.Pointer(&buf[0]))
-	for i := len(idx) - 1; i >= 0; i-- {
-		if r, _, e := procDeleteAce.Call(uintptr(unsafe.Pointer(acl)), uintptr(idx[i])); r == 0 {
-			return e
-		}
+	acl, err := withoutACEs(sacl, idx)
+	if err != nil {
+		return err
 	}
 	k2, err := registry.OpenKey(registry.USERS, path, accessSysSec|readControl|windows.WRITE_DAC)
 	if err != nil {
@@ -227,6 +228,88 @@ func ClearKeyAudit(path string, mask uint32, inherit bool) error {
 	}
 	defer k2.Close()
 	return windows.SetSecurityInfo(windows.Handle(k2), windows.SE_REGISTRY_KEY, windows.SACL_SECURITY_INFORMATION, nil, nil, nil, acl)
+}
+
+// withoutACEs is a copy of acl without the entries at idx (ascending).
+func withoutACEs(acl *windows.ACL, idx []uint32) (*windows.ACL, error) {
+	size := *(*uint16)(unsafe.Add(unsafe.Pointer(acl), 2))
+	buf := make([]uint64, (int(size)+7)/8)
+	copy(unsafe.Slice((*byte)(unsafe.Pointer(&buf[0])), int(size)), unsafe.Slice((*byte)(unsafe.Pointer(acl)), int(size)))
+	out := (*windows.ACL)(unsafe.Pointer(&buf[0]))
+	for i := len(idx) - 1; i >= 0; i-- {
+		if r, _, e := procDeleteAce.Call(uintptr(unsafe.Pointer(out)), uintptr(idx[i])); r == 0 {
+			return nil, e
+		}
+	}
+	return out, nil
+}
+
+// stripLimit is how many keys StripInheritedKeyAudit goes through at most.
+const stripLimit = 4096
+
+// StripInheritedKeyAudit takes the copy of ABA's rule (mask) that
+// HKEY_USERS\path inherited off it, and off the keys below it that
+// inherited it in turn, leaving every other rule as it is: a key made
+// under one where ABA's rule is passed on, that has nothing to do with
+// what that rule is for. It says how many keys it changed. A key that's
+// gone is fine.
+func StripInheritedKeyAudit(path string, mask uint32) (int, error) {
+	n := 0
+	err := stripInherited(path, mask, &n)
+	return n, err
+}
+
+func stripInherited(path string, mask uint32, n *int) error {
+	if *n >= stripLimit {
+		return nil
+	}
+	k, err := openKeySecurity(path)
+	if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	sacl, err := keySACL(k)
+	if err != nil {
+		k.Close()
+		return err
+	}
+	idx := inheritedACEs(sacl, mask)
+	if len(idx) == 0 {
+		k.Close()
+		return nil // (nor below it: it had none to pass on)
+	}
+	acl, err := withoutACEs(sacl, idx)
+	if err == nil {
+		var sd *windows.SECURITY_DESCRIPTOR
+		if sd, err = windows.NewSecurityDescriptor(); err == nil {
+			if err = sd.SetSACL(acl, true, false); err == nil {
+				// (This key alone: its keys are done one by one below.)
+				if r, _, _ := procRegSetKeySecurity.Call(uintptr(k), uintptr(windows.SACL_SECURITY_INFORMATION), uintptr(unsafe.Pointer(sd))); r != 0 {
+					err = fmt.Errorf("RegSetKeySecurity: %w", windows.Errno(r))
+				}
+			}
+		}
+	}
+	k.Close()
+	if err != nil {
+		return err
+	}
+	*n++
+	sub, err := registry.OpenKey(registry.USERS, path, registry.ENUMERATE_SUB_KEYS)
+	if err != nil {
+		return nil
+	}
+	names, _ := sub.ReadSubKeyNames(-1)
+	sub.Close()
+	var errs []error
+	for _, name := range names {
+		if err := stripInherited(path+`\`+name, mask, n); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // ---- The look-alike Windows folder ----

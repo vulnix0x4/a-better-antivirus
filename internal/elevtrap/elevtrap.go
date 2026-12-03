@@ -86,66 +86,18 @@ func FromRegistry(object, value, data string) (Hit, bool) {
 	return Hit{}, false
 }
 
-// Top is a key made right under a person's file types (HKEY_USERS\<SID>_Classes)
-// that is where hijack points start (ms-settings, exefile, Folder…): ABA's
-// rule on the file types logs each key made under such a key (4663), and
-// the hijack point's path is made that way.
-type Top struct {
-	SID string
-	// Root is the person's file types, under HKEY_USERS (<SID>_Classes, or
-	// <SID>\Software\Classes as the event may name it); Key the top key.
-	Root, Key string
-	// Points are the hijack points under it.
-	Points []classify.HijackPoint
-}
-
-// PointKey is where under HKEY_USERS hijack point h of the top t is.
-func (t Top) PointKey(h classify.HijackPoint) string { return t.Root + `\` + h.Key }
-
-// Sure reports whether making this top's keys is the trick on its own (the
-// keys of the protocols fodhelper.exe and slui.exe go by: nothing else has
-// a reason to make them for a person), even when what was put there is
-// gone again. Other tops (exefile, Folder, mscfile, a Store app's) are
-// made by installers and apps too: only a command found there counts.
-func (t Top) Sure() bool {
-	for _, h := range t.Points {
-		if h.ID != "ms-settings" && h.ID != "launcher.systemsettings" {
-			return false
-		}
-	}
-	return len(t.Points) > 0
-}
-
-// TopFromRegistry reads a registry audit event's object (a key made under
-// the person's file types got a key made under it): ok is true only where
-// that key is the top of hijack points.
-func TopFromRegistry(object string) (Top, bool) {
-	o := strings.TrimRight(object, `\`)
-	if !strings.HasPrefix(strings.ToLower(o), userRoot) {
-		return Top{}, false
-	}
-	key := o[len(userRoot):]
-	sid, rest, _ := strings.Cut(key, `\`)
-	var root, name string
-	switch {
-	case strings.HasSuffix(strings.ToLower(sid), "_classes"):
-		root, name = sid, rest
-		sid = sid[:len(sid)-len("_classes")]
-	case strings.HasPrefix(strings.ToLower(rest), `software\classes\`):
-		root, name = sid+`\`+rest[:len(`software\classes`)], rest[len(`software\classes\`):]
-	default:
-		return Top{}, false
-	}
-	if name == "" || strings.Contains(name, `\`) || !realUser(sid) {
-		return Top{}, false
-	}
-	t := Top{SID: sid, Root: root, Key: key}
+// HijackTop reports whether name, a key right under a person's file types,
+// is where hijack points start (ms-settings, exefile, Folder…): the keys
+// made under it from then on keep the audit rule they inherit, while any
+// other key made there (an app registering a file type, Explorer's own on a
+// new profile) has its copy taken off (see Contain).
+func HijackTop(name string) bool {
 	for _, h := range classify.HijackPoints {
 		if first, _, _ := strings.Cut(h.Key, `\`); h.Classes && strings.EqualFold(first, name) {
-			t.Points = append(t.Points, h)
+			return true
 		}
 	}
-	return t, len(t.Points) > 0
+	return false
 }
 
 // realUser reports whether sid is a person's account (a local one, or a
@@ -351,10 +303,6 @@ type State struct {
 	// Keys are the registry keys (under HKEY_USERS) ABA put its audit rule
 	// on, with whether keys made later inherit it.
 	Keys map[string]bool `json:"keys,omitempty"`
-	// Children are the keys (each person's file types) that carry ABA's
-	// rule for the keys made right under them from then on (see
-	// winsec.SetKeyAuditChildren).
-	Children map[string]bool `json:"children,omitempty"`
 	// Mock: ABA made the look-alike Windows folder (and so removes it).
 	Mock string `json:"mock,omitempty"`
 }
@@ -388,10 +336,6 @@ func (s *Store) Read() State {
 	c.Keys = map[string]bool{}
 	for k, v := range s.st.Keys {
 		c.Keys[k] = v
-	}
-	c.Children = map[string]bool{}
-	for k, v := range s.st.Children {
-		c.Children[k] = v
 	}
 	return c
 }

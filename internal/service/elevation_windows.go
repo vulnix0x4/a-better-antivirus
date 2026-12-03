@@ -2,9 +2,8 @@ package service
 
 // The admin prompt traps on Windows (package elevtrap): what the service
 // does with the Security log's reports of a value written at a hijack
-// point (4657), a key made under a hijack point's top (4663), an attempt
-// to write in the look-alike Windows folder (4656 refused, 4663), and a
-// scheduled task made or deleted (4698, 4699).
+// point (4657), an attempt to write in the look-alike Windows folder
+// (4656 refused, 4663), and a scheduled task made or deleted (4698, 4699).
 
 import (
 	"context"
@@ -24,7 +23,6 @@ import (
 	"github.com/vulnix0x4/a-better-antivirus/internal/paths"
 	"github.com/vulnix0x4/a-better-antivirus/internal/procinfo"
 	"github.com/vulnix0x4/a-better-antivirus/internal/sysenv"
-	"github.com/vulnix0x4/a-better-antivirus/internal/winsec"
 )
 
 // securityQuery is what the service reads from the Security log: bait
@@ -40,8 +38,9 @@ type elevWatch struct {
 	mockPath string
 
 	elevMu    sync.Mutex
-	elevHives map[string]bool      // people's registries armed already
-	elevSeen  map[string]time.Time // trap and program caught at it, when
+	elevHives map[string]bool            // people's registries armed already
+	elevTops  map[string]map[string]bool // per person's file types, the keys right under it Contain has looked at
+	elevSeen  map[string]time.Time       // trap and program caught at it, when
 
 	taskOnce sync.Once
 	taskQ    chan *evtlog.Event // reports of tasks made or deleted, to judge in order
@@ -97,21 +96,13 @@ func (s *server) heardElevation(ctx context.Context, ev *evtlog.Event) bool {
 	case 4657:
 		if h, ok := elevtrap.FromRegistry(ev.Data["ObjectName"], ev.Data["ObjectValueName"], ev.Data["NewValue"]); ok {
 			h.Deleted = strings.TrimSpace(ev.Data["OperationType"]) == "%%1906"
-			go s.safe("admin prompt trap", func() { s.heardHijack(ev, h, false) })
+			go s.safe("admin prompt trap", func() { s.heardHijack(ev, h) })
 		}
 		return true
 	case 4698, 4699:
 		s.queueTask(ctx, ev)
 		return true
 	case 4656, 4663:
-		if strings.EqualFold(ev.Data["ObjectType"], "Key") {
-			// A key made under a key made right under someone's file types
-			// (see elevtrap's childMask): where a hijack point's path starts.
-			if t, ok := elevtrap.TopFromRegistry(ev.Data["ObjectName"]); ok && ev.ID == 4663 && evNum(ev.Data["AccessMask"])&winsec.KeyCreateSubKey != 0 {
-				go s.safe("admin prompt trap", func() { s.heardTop(ev, t) })
-			}
-			return true
-		}
 		if elevtrap.InMock(ev.Data["ObjectName"], elevtrap.SystemDrive()) {
 			go s.safe("look-alike folder trap", func() { s.heardMock(ev) })
 			return true
@@ -153,61 +144,15 @@ func personVars(sid string) map[string]string {
 	return vars
 }
 
-// topWait is how long a hijack point's keys, made with no command in them
-// yet, are given for one to be put there (a program that makes the keys,
-// then writes the command, a moment apart).
-const topWait = 3 * time.Second
-
-// heardTop: a key was made under a hijack point's top (ms-settings,
-// exefile…), made just now (Windows' report of the write in it may never
-// come: the top had no rule on values set yet). The top gets that rule now;
-// what's at its hijack points already is judged as if its write had been
-// heard. Where nothing is there any more and making that top is the trick
-// on its own (elevtrap's Top.Sure), the maker is caught all the same.
-func (s *server) heardTop(ev *evtlog.Event, t elevtrap.Top) {
-	if evNum(ev.Data["ProcessId"]) == uint32(os.Getpid()) {
-		return // ABA (taking a command out)
-	}
-	if err := elevtrap.ArmTop(s.elev, t); err != nil {
-		s.log.Printf("admin prompt trap: rule on %s: %v", t.Key, err)
-	}
-	for wait := time.Duration(0); ; wait += time.Second {
-		found, made := false, false
-		for _, p := range t.Points {
-			cmd, there := elevtrap.Command(t, p)
-			made = made || there
-			if strings.TrimSpace(cmd) == "" {
-				continue
-			}
-			found = true
-			s.heardHijack(ev, elevtrap.Hit{SID: t.SID, Point: p, Key: t.PointKey(p), Value: p.Value, Data: cmd}, false)
-		}
-		if found {
-			return
-		}
-		if !made || wait >= topWait {
-			break
-		}
-		time.Sleep(time.Second)
-	}
-	if !t.Sure() {
-		s.log.Printf("admin prompt trap: %s was made, with no command in it", t.Key)
-		return
-	}
-	p := t.Points[0]
-	s.heardHijack(ev, elevtrap.Hit{SID: t.SID, Point: p, Key: t.PointKey(p), Value: p.Value}, true)
-}
-
 // heardHijack: a value was written at a hijack point (h, from the audit
-// log's event ev; gone: only the keys were heard being made, and what was
-// put there is gone). It's taken out again and whoever wrote it is caught
-// (a file manager making itself the program folders open in is only told).
-func (s *server) heardHijack(ev *evtlog.Event, h elevtrap.Hit, gone bool) {
+// log's event ev). It's taken out again and whoever wrote it is caught (a
+// file manager making itself the program folders open in is only told).
+func (s *server) heardHijack(ev *evtlog.Event, h elevtrap.Hit) {
 	pid := evNum(ev.Data["ProcessId"])
 	if pid == uint32(os.Getpid()) || elevtrap.Ignored(h) {
 		return
 	}
-	el := &detect.Elevate{Point: h.Point.ID, Where: h.Point.Where(), Value: h.Value, Data: h.Data, Gone: gone}
+	el := &detect.Elevate{Point: h.Point.ID, Where: h.Point.Where(), Value: h.Value, Data: h.Data}
 	vars := personVars(h.SID)
 	if prog := elevtrap.Program(h.Data); strings.Contains(prog, "%") {
 		if x, ok := sysenv.Expand(prog, vars); ok {
@@ -234,7 +179,7 @@ func (s *server) heardHijack(ev *evtlog.Event, h elevtrap.Hit, gone bool) {
 	if !el.Warn {
 		s.elevArm.Set(h.Point.ID, who, ev.Time)
 	}
-	s.log.Printf("admin prompt trap: %s wrote %q into %s (%s); removed=%v warn=%v gone=%v", who, h.Data, h.Key, h.Value, el.Removed, el.Warn, gone)
+	s.log.Printf("admin prompt trap: %s wrote %q into %s (%s); removed=%v warn=%v", who, h.Data, h.Key, h.Value, el.Removed, el.Warn)
 	if !s.elevFirst(h.Point.ID, actor.PID, actor.CreateTime, ev.Time) {
 		return // the same program at the same trap a moment ago: one alert
 	}
@@ -424,6 +369,34 @@ func (s *server) elevationLoop(ctx context.Context) {
 		if fresh {
 			s.armElevation()
 		}
+		s.containElevation(hives)
+	}
+}
+
+// containElevation keeps the rule on each person's file types to the
+// hijack points' keys (see elevtrap.Contain): what was made there since
+// the last round is looked at.
+func (s *server) containElevation(hives []string) {
+	for _, h := range hives {
+		if _, classes, _ := elevtrap.UserHive(h); !classes {
+			continue
+		}
+		s.elevMu.Lock()
+		seen := s.elevTops[h]
+		s.elevMu.Unlock()
+		now, n, err := elevtrap.Contain(h, seen)
+		if err != nil {
+			s.log.Printf("admin prompt trap: keeping the rule on %s to the hijack points: %v", h, err)
+		}
+		if n > 0 {
+			s.log.Printf("admin prompt trap: took the inherited rule off %d key(s) made under %s", n, h)
+		}
+		s.elevMu.Lock()
+		if s.elevTops == nil {
+			s.elevTops = map[string]map[string]bool{}
+		}
+		s.elevTops[h] = now
+		s.elevMu.Unlock()
 	}
 }
 
@@ -437,6 +410,7 @@ func (s *server) armElevation() (int, error) {
 		s.elevHives[h] = true
 	}
 	s.elevMu.Unlock()
+	s.containElevation(hives)
 	return n, err
 }
 

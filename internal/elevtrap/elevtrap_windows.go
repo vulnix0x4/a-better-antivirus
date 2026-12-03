@@ -107,21 +107,13 @@ func Hives() ([]string, error) {
 // what was written and which program wrote it).
 const ruleMask = winsec.KeySetValue
 
-// childMask is what the rule on a person's file types logs about the keys
-// made right under it (only those, and only from then on): a key made
-// under one (4663). A hijack point's path is made that way, from its top
-// (ms-settings, exefile…) down; any other key made there (an installer
-// registering a file type) is one event, judged by its name.
-const childMask = winsec.KeyCreateSubKey
-
 // watchKeys are the keys of one person's registry (hive, a name from
-// Hives) that carry ABA's rule on values set, and whether keys made under
-// each later inherit it: in the file types, every part of a hijack point's
-// path that exists already (its top made later is caught by the rule on
-// the file types themselves: see childMask); in their own part, the
-// environment (for %windir%). Never the file types' own top: keys made
-// anywhere under it (Explorer's folder views, apps' registrations) would
-// all log their writes.
+// Hives) that carry ABA's audit rule, and whether keys made under each
+// later inherit it. In the file types: the top (so a hijack point's key,
+// which doesn't exist on a clean PC, is audited the moment it's made; see
+// Contain for the other keys made there) and every part of a hijack
+// point's path that exists already. In their own part: the environment
+// (for %windir%).
 func watchKeys(hive string) map[string]bool {
 	_, classes, _ := UserHive(hive)
 	out := map[string]bool{}
@@ -133,6 +125,7 @@ func watchKeys(hive string) map[string]bool {
 		}
 		return out
 	}
+	out[hive] = true
 	for _, h := range classify.HijackPoints {
 		if !h.Classes {
 			continue
@@ -151,38 +144,19 @@ func watchKeys(hive string) map[string]bool {
 	return out
 }
 
-// Arm puts ABA's audit rules on every signed-in person's hijack points (a
+// Arm puts ABA's audit rule on every signed-in person's hijack points (a
 // person who signs in later is armed the next time round). It returns how
-// many people's registries it armed, and what failed. It takes off the
-// rule versions before 0.12 put on the top of each person's file types
-// (every key made there inherited it).
+// many people's registries it armed, and what failed.
 func Arm(st *Store) (n int, err error) {
 	hives, err := Hives()
 	if err != nil {
 		return 0, err
 	}
 	var errs []error
-	known := st.Read()
-	armed, children, people, failed := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
-	var unrooted []string
+	armed, people, failed := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, hive := range hives {
-		sid, classes, _ := UserHive(hive)
+		sid, _, _ := UserHive(hive)
 		people[sid] = true
-		if classes {
-			if inherit, ok := known.Keys[hive]; ok && inherit {
-				if e := winsec.ClearKeyAudit(hive, ruleMask, true); e != nil {
-					errs = append(errs, fmt.Errorf("%s: taking off the old rule: %w", hive, e))
-				} else {
-					unrooted = append(unrooted, hive)
-				}
-			}
-			if e := winsec.SetKeyAuditChildren(hive, childMask); e != nil {
-				errs = append(errs, fmt.Errorf("%s: %w", hive, e))
-				failed[sid] = true
-			} else {
-				children[hive] = true
-			}
-		}
 		for key, inherit := range watchKeys(hive) {
 			if e := winsec.SetKeyAudit(key, ruleMask, inherit); e != nil {
 				if !errors.Is(e, windows.ERROR_FILE_NOT_FOUND) {
@@ -194,31 +168,20 @@ func Arm(st *Store) (n int, err error) {
 			armed[key] = inherit
 		}
 	}
-	fresh := len(unrooted) > 0
+	known := st.Read().Keys
+	fresh := false
 	for k := range armed {
-		if _, ok := known.Keys[k]; !ok {
+		if _, ok := known[k]; !ok {
 			fresh = true
 		}
 	}
-	for k := range children {
-		fresh = fresh || !known.Children[k]
-	}
 	if fresh {
 		st.Update(func(s *State) {
-			for _, k := range unrooted {
-				delete(s.Keys, k)
-			}
 			if s.Keys == nil {
 				s.Keys = map[string]bool{}
 			}
 			for k, v := range armed {
 				s.Keys[k] = v
-			}
-			if s.Children == nil {
-				s.Children = map[string]bool{}
-			}
-			for k := range children {
-				s.Children[k] = true
 			}
 		})
 	}
@@ -230,48 +193,48 @@ func Arm(st *Store) (n int, err error) {
 	return n, errors.Join(errs...)
 }
 
-// ArmTop puts ABA's rule on values set on a hijack point's top, made just
-// now (t), passed on to the keys made under it from then on.
-func ArmTop(st *Store, t Top) error {
-	if err := winsec.SetKeyAudit(t.Key, ruleMask, true); err != nil {
-		return err
-	}
-	if _, ok := st.Read().Keys[t.Key]; ok {
-		return nil
-	}
-	return st.Update(func(s *State) {
-		if s.Keys == nil {
-			s.Keys = map[string]bool{}
-		}
-		s.Keys[t.Key] = true
-	})
-}
-
-// Command is what's at hijack point h of the top t now: its command (the
-// key's default value), and whether the key is there at all.
-func Command(t Top, h classify.HijackPoint) (cmd string, there bool) {
-	k, err := registry.OpenKey(registry.USERS, t.PointKey(h), registry.QUERY_VALUE)
+// Contain keeps the rule on a person's file types (hive, <SID>_Classes)
+// from spreading: every key made right under it since ABA put the rule
+// there inherited it, and so do the keys made under those, which would
+// log their writes for no reason (a new profile's Explorer settings, an
+// app's registrations). Each such key that isn't a hijack point's top has
+// its copy taken off, with those below it. seen are the keys looked at
+// already (nil the first time: all of them are, once); it returns them as
+// they are now, and how many keys it changed.
+func Contain(hive string, seen map[string]bool) (now map[string]bool, changed int, err error) {
+	k, err := registry.OpenKey(registry.USERS, hive, registry.ENUMERATE_SUB_KEYS)
 	if err != nil {
-		return "", false
+		return seen, 0, err
 	}
-	defer k.Close()
-	cmd, _, _ = k.GetStringValue(h.Value)
-	return cmd, true
+	names, err := k.ReadSubKeyNames(-1)
+	k.Close()
+	if err != nil {
+		return seen, 0, err
+	}
+	now = make(map[string]bool, len(names))
+	var errs []error
+	for _, name := range names {
+		low := strings.ToLower(name)
+		now[low] = true
+		if seen[low] || HijackTop(name) {
+			continue
+		}
+		n, e := winsec.StripInheritedKeyAudit(hive+`\`+name, ruleMask)
+		changed += n
+		if e != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", name, e))
+		}
+	}
+	return now, changed, errors.Join(errs...)
 }
 
-// Disarm takes ABA's audit rules off every key it put them on (those of
+// Disarm takes ABA's audit rule off every key it put it on (those of
 // people signed in now; the rest stay in their registry file, logging
 // nothing with the audit policy put back).
 func Disarm(st *Store) error {
 	var errs []error
-	s := st.Read()
-	for key, inherit := range s.Keys {
+	for key, inherit := range st.Read().Keys {
 		if err := winsec.ClearKeyAudit(key, ruleMask, inherit); err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", key, err))
-		}
-	}
-	for key := range s.Children {
-		if err := winsec.ClearKeyAudit(key, childMask, true); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", key, err))
 		}
 	}
