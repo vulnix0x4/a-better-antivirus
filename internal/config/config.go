@@ -536,6 +536,14 @@ func writeFileAtomic(path string, b []byte) error {
 		os.Remove(name)
 		return err
 	}
+	// On disk before the rename: without it, a power cut right after can
+	// leave the renamed file full of zeros (seen on Windows: the service
+	// then wouldn't start, "parse state: invalid character '\x00'").
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		os.Remove(name)
+		return err
+	}
 	if err := tmp.Close(); err != nil {
 		os.Remove(name)
 		return err
