@@ -479,6 +479,12 @@ func accessVerb(access string) string {
 		return "changed"
 	case "password":
 		return "went for"
+	case "inject":
+		return "wrote its code into"
+	case "inject-load":
+		return "made this load a file ABA doesn't know"
+	case "inject-hide":
+		return "wrote into this, then hid it from ABA"
 	}
 	return "read"
 }

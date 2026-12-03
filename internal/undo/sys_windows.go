@@ -290,6 +290,39 @@ func snapshotProp(b []byte) Copy {
 
 func (sysWindows) List(volume string) ([]Copy, error) {
 	var out []Copy
+	all, err := listAll()
+	for _, c := range all {
+		if strings.EqualFold(c.Volume, volume) {
+			out = append(out, c)
+		}
+	}
+	return out, err
+}
+
+// ShadowDrives is every shadow copy on this PC (anyone's, not only ABA's),
+// by its device name in lower case (harddiskvolumeshadowcopy3), and the
+// disk it's a copy of ("C:").
+func ShadowDrives() (map[string]string, error) {
+	all, err := listAll()
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, c := range all {
+		dev := strings.ToLower(c.Device)
+		if i := strings.LastIndex(dev, `\`); i >= 0 {
+			dev = dev[i+1:]
+		}
+		if d := DiskName(c.Volume); len(d) == 2 && d[1] == ':' && dev != "" {
+			out[dev] = d
+		}
+	}
+	return out, nil
+}
+
+// listAll is every shadow copy on this PC that has a device.
+func listAll() ([]Copy, error) {
+	var out []Copy
 	err := withCOM(func() error {
 		bc, err := backupComponents(vssCtxAll)
 		if err != nil {
@@ -319,7 +352,7 @@ func (sysWindows) List(volume string) ([]Copy, error) {
 			}
 			c := snapshotProp(prop[8:])
 			procVssFreeSnapshotProperties.Call(uintptr(unsafe.Pointer(&prop[8])))
-			if strings.EqualFold(c.Volume, volume) && c.Device != "" {
+			if c.Device != "" {
 				out = append(out, c)
 			}
 		}

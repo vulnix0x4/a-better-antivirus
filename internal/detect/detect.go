@@ -57,6 +57,10 @@ const (
 	// for into a browser's install folder (see package defblind). Path is
 	// empty and Blind says what it did.
 	OpBlind
+	// OpInject: rewrote the startup file of an app on this computer to run
+	// code of its own in it (Discord's discord_desktop_core index.js: see
+	// package clientfix). Path is that file and Inject says what it holds.
+	OpInject
 )
 
 // Password is what a program caught by the fake-password-window trap did.
@@ -124,6 +128,25 @@ type Blind struct {
 	Undo func() (string, error)
 }
 
+// Inject is what a program caught by OpInject wrote into an app.
+type Inject struct {
+	Client string // the app ("Discord")
+	// Code: it wrote code of its own there (else it only made the app load
+	// another file, a "loader": see clientfix.Loader).
+	Code  bool
+	Loads []string // the files a loader loads
+	Links []string // web addresses in the code
+	// Restored: ABA put the app's own file back already; Evidence is the
+	// copy of what the program wrote, and Problem why it wasn't put back.
+	Restored bool
+	Evidence string
+	Problem  string
+	// Hidden: after it wrote there, the file was made so that ABA won't read
+	// it (a link, a second name, another owner): why. Code or not, that's
+	// hiding what it wrote.
+	Hidden string
+}
+
 // Access is one program touching one bait.
 type Access struct {
 	Time time.Time // when it happened
@@ -132,6 +155,11 @@ type Access struct {
 	// another name (a hard link to the bait): the name it actually used.
 	Path  string
 	Alias string
+	// Shadow is set when the program read the bait's copy in a shadow copy
+	// (a snapshot of the drive Windows keeps): the name it used. Path is
+	// then the bait itself. Not a trick in itself: backup programs read
+	// every file that way.
+	Shadow string
 
 	PID uint32
 	// Created is when that process started (a FILETIME), where the watcher
@@ -162,4 +190,5 @@ type Access struct {
 	Mine     *Mine     // OpMine only
 	Password *Password // OpPassword only
 	Blind    *Blind    // OpBlind only
+	Inject   *Inject   // OpInject only
 }

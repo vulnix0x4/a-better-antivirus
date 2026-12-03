@@ -43,6 +43,8 @@ var baitTable = map[string]info{
 	"filezilla":           {"FileZilla servers", "server", "Apps", "Fake saved server logins", 21},
 	"git-credentials":     {"Git passwords", "git", "Credentials", "Saved git passwords", 22},
 	"gcloud":              {"Google Cloud keys", "cloud", "Credentials", "Fake cloud credentials", 23},
+	// Not a bait: the watch on Discord's own startup file (engine.ClientTrap).
+	"client-code": {"Discord app", "discord", "Apps", "The file Discord starts from, which stealers rewrite", 24},
 }
 
 var categoryOrder = []string{"Files", "Browsers", "Wallets", "Apps", "Credentials", "Custom"}

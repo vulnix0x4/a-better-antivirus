@@ -283,6 +283,15 @@ func (s *server) heard(ctx context.Context, x string) {
 	if s.blindAccess(oa) {
 		return
 	}
+	// A write below a Discord modules folder: Discord's startup file is
+	// looked at (see clients_windows.go), and the event goes nowhere else.
+	if s.clientAudit(ctx, oa) {
+		return
+	}
+	// A read through a shadow copy (a snapshot of the drive Windows keeps)
+	// is a read of the file it's a copy of, on the disk the copy is of: see
+	// shadow.go and unshadow.
+	shadow := s.unshadow(oa)
 	// An open of a real store's file, for the flight recorder: it goes there
 	// and nowhere else (never to the bait path, which would take it for a
 	// bait under another name and wait to find out which).
@@ -294,6 +303,7 @@ func (s *server) heard(ctx context.Context, x string) {
 	// added a moment ago against the list from before the reload.
 	// (An access that neither reads nor deletes goes on too: the engine drops it.)
 	a, _ := oa.Access()
+	a.Shadow = shadow
 	select {
 	case s.accesses <- a:
 	case <-ctx.Done():
@@ -468,6 +478,9 @@ func (s *server) watchStores(stores []baits.Store) (why, gap map[string]string) 
 // admit: the main loop calls it, after any reload that came first.
 func (s *server) admitAudited(a *detect.Access) bool {
 	if _, isBait := s.eng.IsBait(a.Path); isBait {
+		return true
+	}
+	if s.unshadowBait(a) {
 		return true
 	}
 	bait, gone := s.baitFor(a.Path)

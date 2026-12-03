@@ -910,7 +910,18 @@ func timeline(a *alerts.Alert, r *Report, baitAt time.Time, off func(time.Time) 
 		bait = baitInfo(a.Baits[0].ID, a.Baits[0].Name).Label
 		what = "the " + bait + " bait"
 	}
-	add(TimelineEvent{At: baitAt, Kind: "bait", Label: "Opened " + what, Bait: bait})
+	opened := "Opened " + what
+	if len(a.Baits) > 0 { // (see engine's ClientTrap)
+		switch a.Baits[0].Access {
+		case "inject":
+			opened = "Wrote its code into Discord"
+		case "inject-load":
+			opened = "Made Discord load a file ABA doesn't know"
+		case "inject-hide":
+			opened = "Wrote into Discord, then hid the file from ABA"
+		}
+	}
+	add(TimelineEvent{At: baitAt, Kind: "bait", Label: opened, Bait: bait})
 	if r.FrozenAt != nil {
 		label, how := "Frozen", "frozen"
 		if a.Verdict.KeepRunning {
