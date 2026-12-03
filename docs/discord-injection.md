@@ -39,17 +39,20 @@ module folder, not only the one Discord made.
   two-factor authentication, and log out all other devices (User Settings › Devices). If it couldn't put the file
   back, it says to reinstall Discord before logging in. The same file (the same contents in the same place) is kept
   as evidence once, and put back at most 3 times: when something puts it straight back each time, ABA stops
-  writing and says to reinstall, instead of filling the evidence folder every 5 minutes. Each file is alerted
-  about once.
+  writing and says to reinstall, instead of filling the evidence folder every 5 minutes. A file that couldn't be
+  put back is alerted about once; one put back that has code in it again is alerted about again each time (a
+  stealer is still at work). A file holding only the start of Discord's own line is being written (Discord's
+  updater writes it too): it's looked at again, never acted on.
   - **A file ABA can't read the safe way** (made a link, given a second name, given to another owner: what a stealer
     would do to hide what it wrote) is a warning at once: reinstall Discord and change your password. Any other
     failure to read it (the file held open while it's written, Discord's updater at work) is a warning only when
     it fails at two checks in a row.
 - **After a catch**, the report of the caught program says what it did to Discord: a file it was seen writing, or
   one that changed while it ran. A changed Discord makes the report's answer "it took your data" (its login is the
-  attacker's until the password is changed), whatever else was found. Code found in a file that changed before the
-  program started is put back too, but it isn't blamed on that program: it gets an alert of its own, as from the
-  health check.
+  attacker's until the password is changed), whatever else was found. A loader is said, and left as it is (it may
+  be a mod of yours; the report says to reinstall Discord if not). Code found in a file that changed before the
+  program started (or when its start isn't known) is put back too, but it isn't blamed on that program: it gets an
+  alert of its own, as from the health check.
 - **Live, on Windows**: ABA puts an audit rule on each Discord version's `modules` folder ("audit writing data, by
   Everyone", inherited by everything below it, never on the folder itself). Windows then names every program that
   writes below it, with its process number. Discord's own updater does, when it installs a module, and writes
@@ -60,7 +63,9 @@ module folder, not only the one Discord made.
   A program that writes the file and leaves it so ABA can't read it (a second name, another owner) is caught the
   same way as one that wrote code: hiding it is what a stealer does, never Discord. The health check makes sure the
   rule is still on every version's folder each time, and puts it back (and logs it) when it's gone: a Discord
-  reinstalled at the same place, or a rule someone took off.
+  reinstalled at the same place, or a rule someone took off. A version folder Discord removed is dropped from ABA's
+  record of them; one still there that ABA no longer watches (a person it no longer protects) has the rule taken
+  off. Uninstalling takes each rule off as its own person's folder, by the account kept with it.
 - **macOS and Linux**: the health check and the check after a catch (Discord keeps the file in
   `~/Library/Application Support/discord/<version>/modules/discord_desktop_core/` and
   `~/.config/discord/<version>/modules/discord_desktop_core/`). Nothing names the writer live there yet.
@@ -129,7 +134,8 @@ So Windows saw it and named the program; ABA dropped the event because the name 
 ### The fix
 
 An audited read of `\Device\HarddiskVolumeShadowCopy<N>\<path>` is now taken as a read of `<drive>:\<path>` when that
-is a bait (or a file in one of the flight recorder's folders): the first drive where it is one. The alert names the
+is a bait (or a file in one of the flight recorder's folders), `<drive>` being the disk the shadow copy was taken of
+(from Windows' list of shadow copies; for a copy not in that list, the first drive where the path is one). The alert names the
 shadow copy as how it read the bait. It's said, not held against it: what reads a shadow copy is judged like any
 other reader, because backup programs read every file that way, and only administrators and the system can. A
 stealer run as administrator from your folders is critical as always; an installed, signed backup program is judged
