@@ -219,8 +219,10 @@ func Contain(hive string, seen map[string]bool) (now map[string]bool, changed in
 		if seen[low] || HijackTop(name) {
 			continue
 		}
-		n, e := winsec.StripInheritedKeyAudit(hive+`\`+name, ruleMask)
-		changed += n
+		ok, e := winsec.StripInheritedKeyAudit(hive+`\`+name, ruleMask)
+		if ok {
+			changed++
+		}
 		if e != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", name, e))
 		}

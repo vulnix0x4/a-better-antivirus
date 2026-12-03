@@ -53,11 +53,10 @@ func EnsureSubcategoryAudit(g windows.GUID, want uint32) (changed bool, err erro
 // ---- Audit rules on registry keys ----
 
 const (
-	// KeySetValue and KeyCreateSubKey are the registry rights audited.
-	KeySetValue     = 0x0002
-	KeyCreateSubKey = 0x0004
-	readControl     = 0x00020000
-	accessSysSec    = 0x01000000 // ACCESS_SYSTEM_SECURITY
+	// KeySetValue is the registry right audited.
+	KeySetValue  = 0x0002
+	readControl  = 0x00020000
+	accessSysSec = 0x01000000 // ACCESS_SYSTEM_SECURITY
 )
 
 var procRegSetKeySecurity = advapi.NewProc("RegSetKeySecurity")
@@ -244,72 +243,55 @@ func withoutACEs(acl *windows.ACL, idx []uint32) (*windows.ACL, error) {
 	return out, nil
 }
 
-// stripLimit is how many keys StripInheritedKeyAudit goes through at most.
-const stripLimit = 4096
-
 // StripInheritedKeyAudit takes the copy of ABA's rule (mask) that
-// HKEY_USERS\path inherited off it, and off the keys below it that
-// inherited it in turn, leaving every other rule as it is: a key made
-// under one where ABA's rule is passed on, that has nothing to do with
-// what that rule is for. It says how many keys it changed. A key that's
-// gone is fine.
-func StripInheritedKeyAudit(path string, mask uint32) (int, error) {
-	n := 0
-	err := stripInherited(path, mask, &n)
-	return n, err
-}
-
-func stripInherited(path string, mask uint32, n *int) error {
-	if *n >= stripLimit {
-		return nil
-	}
+// HKEY_USERS\path inherited off it, and off the keys below it, leaving
+// every other rule as it is: a key made under one where ABA's rule is
+// passed on, that has nothing to do with what that rule is for. The key
+// stops taking rules from the key above it (its other inherited rules
+// stay, as its own), and Windows passes that on to the keys below it:
+// taking an inherited copy off a key with RegSetKeySecurity alone doesn't
+// hold (the lab: the keys below kept logging). It says whether it changed
+// the key. A key that's gone is fine.
+func StripInheritedKeyAudit(path string, mask uint32) (bool, error) {
 	k, err := openKeySecurity(path)
 	if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) {
-		return nil
+		return false, nil
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	sacl, err := keySACL(k)
+	k.Close()
 	if err != nil {
-		k.Close()
-		return err
+		return false, err
 	}
 	idx := inheritedACEs(sacl, mask)
 	if len(idx) == 0 {
-		k.Close()
-		return nil // (nor below it: it had none to pass on)
+		return false, nil
 	}
 	acl, err := withoutACEs(sacl, idx)
-	if err == nil {
-		var sd *windows.SECURITY_DESCRIPTOR
-		if sd, err = windows.NewSecurityDescriptor(); err == nil {
-			if err = sd.SetSACL(acl, true, false); err == nil {
-				// (This key alone: its keys are done one by one below.)
-				if r, _, _ := procRegSetKeySecurity.Call(uintptr(k), uintptr(windows.SACL_SECURITY_INFORMATION), uintptr(unsafe.Pointer(sd))); r != 0 {
-					err = fmt.Errorf("RegSetKeySecurity: %w", windows.Errno(r))
-				}
-			}
+	if err != nil {
+		return false, err
+	}
+	ownACEs(acl)
+	err = windows.SetNamedSecurityInfo(`USERS\`+path, windows.SE_REGISTRY_KEY,
+		windows.SACL_SECURITY_INFORMATION|windows.PROTECTED_SACL_SECURITY_INFORMATION, nil, nil, nil, acl)
+	if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// ownACEs makes the entries acl's key inherited its own (once it stops
+// taking rules from the key above it, they'd go otherwise).
+func ownACEs(acl *windows.ACL) {
+	n := aclAceCount(acl)
+	for i := uint32(0); i < n; i++ {
+		var ace *windows.ACCESS_ALLOWED_ACE
+		if windows.GetAce(acl, i, &ace) == nil {
+			ace.Header.AceFlags &^= windows.INHERITED_ACE
 		}
 	}
-	k.Close()
-	if err != nil {
-		return err
-	}
-	*n++
-	sub, err := registry.OpenKey(registry.USERS, path, registry.ENUMERATE_SUB_KEYS)
-	if err != nil {
-		return nil
-	}
-	names, _ := sub.ReadSubKeyNames(-1)
-	sub.Close()
-	var errs []error
-	for _, name := range names {
-		if err := stripInherited(path+`\`+name, mask, n); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	return errors.Join(errs...)
 }
 
 // ---- The look-alike Windows folder ----

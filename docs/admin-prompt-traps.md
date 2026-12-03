@@ -152,8 +152,10 @@ above); the lab run below shows it.
 - An audit rule on each signed-in person's `HKCU\Software\Classes` and
   `HKCU\Environment` keys (and the parts of the hijack paths that exist).
   Keys made under `HKCU\Software\Classes` inherit it; ABA takes it off
-  those that aren't hijack points within 15 seconds (see above).
-  Removed on uninstall for everyone signed in; for someone not signed in
+  those that aren't hijack points within 15 seconds (see above), by
+  setting such a key not to take audit rules from the key above it (any
+  other rule it had inherited stays on it as its own; that setting stays
+  after uninstall, with no rule of ABA's in it). Removed on uninstall for everyone signed in; for someone not signed in
   then, it stays in their registry file, logging nothing once the audit
   policy is back.
 - The folder `C:\Windows \` with `System32` in it, hidden, owned by Windows'

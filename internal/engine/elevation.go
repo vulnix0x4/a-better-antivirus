@@ -169,7 +169,11 @@ func elevateVerdict(el *detect.Elevate) classify.Verdict {
 		case el.Warn:
 			reasons = append(reasons, "it made itself the program that opens your folders ("+el.Where+"). File managers that replace Explorer do that, and so does malware, to have Windows' backup tool (sdclt.exe) run it as administrator without asking you. If you just installed or set up a file manager, this is it")
 		default:
-			reasons = append(reasons, "it wrote a command into "+el.Where+", where "+hosts+" (part of Windows, run as administrator without asking you) look for what to run: a way around the administrator prompt that only malware takes")
+			look := "look"
+			if len(h.Hosts) == 1 {
+				look = "looks"
+			}
+			reasons = append(reasons, "it wrote a command into "+el.Where+", where "+hosts+" (part of Windows, run as administrator without asking you) "+look+" for what to run: a way around the administrator prompt that only malware takes")
 		}
 		if el.Data != "" {
 			reasons = append(reasons, "the command it put there: "+el.Data)

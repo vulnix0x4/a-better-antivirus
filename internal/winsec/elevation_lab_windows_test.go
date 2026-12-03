@@ -8,11 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
 // A lab check, run by hand in a test VM as an administrator (ABA_LAB=1):
-// it changes the audit policy and your registry's audit rules for a while.
+// it changes the audit policy and your registry's audit rules for a while
+// (best without ABA installed).
 // It shows that a rule on the Classes key that new keys inherit logs who
 // writes a value into a key made after the rule (4657, with the process),
 // and that keys already there don't get it.
@@ -33,7 +35,10 @@ func TestLabKeyAuditLogsWritesToNewKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := sid + "_Classes"
-	const mask = KeySetValue | KeyCreateSubKey
+	// (ABA's own mask: a rule for Everyone with another one would be merged
+	// into ABA's by SetEntriesInAcl, and clearing it afterwards would take
+	// ABA's away too.)
+	const mask = KeySetValue
 	had, _ := HasKeyAudit(root, mask, true)
 	if err := SetKeyAudit(root, mask, true); err != nil {
 		t.Fatal(err)
@@ -126,11 +131,14 @@ func TestLabStripInheritedRule(t *testing.T) {
 		}
 	}()
 	changed, err := StripInheritedKeyAudit(root+`\`+strip, KeySetValue)
-	if err != nil || changed != 3 {
-		t.Errorf("stripped %d key(s) (want 3): %v", changed, err)
+	if err != nil || !changed {
+		t.Errorf("not stripped: %v", err)
 	}
-	if again, _ := StripInheritedKeyAudit(root+`\`+strip, KeySetValue); again != 0 {
-		t.Errorf("stripped again: %d", again)
+	if again, _ := StripInheritedKeyAudit(root+`\`+strip, KeySetValue); again {
+		t.Errorf("stripped again")
+	}
+	for _, p := range []string{keep + `\Shell\Open\command`, strip, strip + `\Sub\Deeper`} {
+		t.Logf("%s: %s", p, keySDDL(t, root+`\`+p))
 	}
 	start := time.Now().Add(-time.Second)
 	for _, p := range []string{keep + `\Shell\Open\command`, strip + `\Sub\Deeper`, strip} {
@@ -152,4 +160,18 @@ func TestLabStripInheritedRule(t *testing.T) {
 	if strings.Contains(s, strip) {
 		t.Errorf("a write under the stripped key was logged")
 	}
+}
+
+// keySDDL is HKEY_USERS\path's audit rules, for the lab logs.
+func keySDDL(t *testing.T, path string) string {
+	k, err := openKeySecurity(path)
+	if err != nil {
+		return err.Error()
+	}
+	defer k.Close()
+	sd, err := windows.GetSecurityInfo(windows.Handle(k), windows.SE_REGISTRY_KEY, windows.SACL_SECURITY_INFORMATION)
+	if err != nil {
+		return err.Error()
+	}
+	return sd.String()
 }
