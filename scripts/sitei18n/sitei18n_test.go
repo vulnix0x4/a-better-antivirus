@@ -43,6 +43,10 @@ var same = map[string]bool{
 	"infostealers": true, "SIL Open Font License": true, "in": true, "Guides": true,
 	// (French and German "Version"; the separator in the version line)
 	"Version": true, "·": true,
+	// (the Windows Terminal app: its menu name in every language)
+	"Terminal": true,
+	// (a product name)
+	"Discord": true,
 }
 
 func TestEveryWordIsTranslated(t *testing.T) {

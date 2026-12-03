@@ -441,8 +441,8 @@
    "<p>ABA ist kostenlos und entsteht in der Freizeit. Wenn es Ihnen nützt, können Sie es über Ko-fi oder GitHub Sponsors unterstützen.</p>"
   ],
   [
-   "<span class=\"btn-sub\">card or PayPal</span>",
-   "<span class=\"btn-sub\">Karte oder PayPal</span>"
+   "<span class=\"btn-sub\">by card</span>",
+   "<span class=\"btn-sub\">per Karte</span>"
   ],
   [
    "<p>Free, open-source protection against infostealers. Use it alongside Windows Defender.</p>",
@@ -587,6 +587,26 @@
   [
    "<p>With automatic updates on (the default on Windows), ABA checks GitHub about once a day and installs a new version only if it's signed with ABA's release key. To get new versions a few days early, turn on <b>Get new versions early (beta)</b> in Settings › Updates. Betas are signed and checked like every release.</p>",
    "<p>Mit automatischen Updates (unter Windows von Anfang an eingeschaltet) fragt ABA etwa einmal am Tag bei GitHub nach und installiert eine neue Version nur, wenn sie mit ABAs Release-Schlüssel signiert ist. Wer neue Versionen ein paar Tage früher möchte, schaltet <b>Neue Versionen früher bekommen (Beta)</b> unter Einstellungen › Updates ein. Betas werden wie jede Version signiert und geprüft.</p>"
+  ],
+  [
+   "<summary>Blocked by Windows Defender or your antivirus?</summary>",
+   "<summary>Von Windows Defender oder Ihrem Virenschutz blockiert?</summary>"
+  ],
+  [
+   "<p>Antivirus programs sometimes block a new installer for a few days, until they have seen enough people run it. Each ABA release is reported to them. Meanwhile, install with this command instead: open PowerShell (right-click Start, then <b>Terminal</b>), paste it and press Enter.</p>",
+   "<p>Virenschutzprogramme blockieren einen neuen Installer manchmal ein paar Tage lang, bis genug Leute ihn ausgeführt haben. Jede ABA-Version wird ihnen gemeldet. Installieren Sie ABA bis dahin stattdessen mit diesem Befehl: Öffnen Sie PowerShell (Rechtsklick auf Start, dann <b>Terminal</b>), fügen Sie ihn ein und drücken Sie die Eingabetaste.</p>"
+  ],
+  [
+   "<p>It installs the same ABA, the app included, and gets updates the same way. Before it runs anything, it checks that the download is signed by ABA's release key.</p>",
+   "<p>Er installiert dasselbe ABA, die App inklusive, und bekommt Updates genauso. Bevor er etwas ausführt, prüft er, dass der Download mit dem Release-Schlüssel von ABA signiert ist.</p>"
+  ],
+  [
+   "<p>Questions or ideas? Talk to the developer, and learn about malware and reverse engineering with the community on Discord.</p>",
+   "<p>Fragen oder Ideen? Sprechen Sie mit dem Entwickler und lernen Sie mit der Community auf Discord mehr über Malware und Reverse Engineering.</p>"
+  ],
+  [
+   "<span class=\"btn-sub\">community</span>",
+   "<span class=\"btn-sub\">Community</span>"
   ]
  ]
 }

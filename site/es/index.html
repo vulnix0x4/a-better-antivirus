@@ -15,7 +15,7 @@
 <link rel="preload" href="../fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../media/app-frozen-crop.webp" as="image" type="image/webp" media="(max-width: 699px)" fetchpriority="high">
-<link rel="stylesheet" href="../css/site.css?v=ab897fb3">
+<link rel="stylesheet" href="../css/site.css?v=db0901fb">
 <link rel="canonical" href="https://abetterantivirus.com/es/">
 <link rel="alternate" hreflang="en" href="https://abetterantivirus.com/">
 <link rel="alternate" hreflang="es" href="https://abetterantivirus.com/es/">
@@ -56,6 +56,7 @@
       <a href="#demo">Demo</a>
       <a href="#faq">Preguntas</a>
       <a href="https://github.com/vulnix0x4/a-better-antivirus">GitHub</a>
+      <a href="https://discord.gg/vulnix">Discord</a>
     </nav>
     <details class="lang" data-lang-menu>
       <summary aria-label="Idioma: español"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5M12 3.5C9.6 5.8 8.4 8.7 8.4 12s1.2 6.2 3.6 8.5"/></svg><span>ES</span></summary>
@@ -281,6 +282,15 @@
           </details>
         </div>
         <!-- ═══ UNSIGNED-INSTALLER BLOCK: END ═══ -->
+
+        <div class="unsigned" id="blocked">
+          <details class="hash">
+            <summary>¿Lo bloquea Windows Defender o tu antivirus?</summary>
+            <p>A veces los antivirus bloquean un instalador nuevo durante unos días, hasta que lo han ejecutado suficientes personas. Cada versión de ABA se les notifica. Mientras tanto, instala con este comando: abre PowerShell (clic derecho en Inicio y luego <b>Terminal</b>), pégalo y pulsa Intro.</p>
+            <div class="cmd"><pre tabindex="0" aria-label="Comando de PowerShell"><code id="cmd-win">irm https://raw.githubusercontent.com/vulnix0x4/a-better-antivirus/main/install.ps1 | iex</code></pre><button type="button" class="copy" data-copy="cmd-win" hidden>Copiar</button></div>
+            <p>Instala el mismo ABA, con la app incluida, y recibe las actualizaciones igual. Antes de ejecutar nada, comprueba que la descarga está firmada con la clave de versiones de ABA.</p>
+          </details>
+        </div>
       </div>
 
       <div class="others">
@@ -409,10 +419,12 @@
     <div>
       <h2 id="support-title">Apoya a ABA</h2>
       <p>ABA es gratis y se hace en el tiempo libre. Si te resulta útil, puedes apoyarlo en Ko-fi o GitHub Sponsors.</p>
+      <p>¿Preguntas o ideas? Habla con el desarrollador y aprende sobre malware e ingeniería inversa con la comunidad en Discord.</p>
     </div>
     <div class="support-btns">
-      <a class="btn btn-ghost" href="https://ko-fi.com/vulnix">Ko-fi <span class="btn-sub">tarjeta o PayPal</span></a>
+      <a class="btn btn-ghost" href="https://ko-fi.com/vulnix">Ko-fi <span class="btn-sub">con tarjeta</span></a>
       <a class="btn btn-ghost" href="https://github.com/sponsors/vulnix0x4">GitHub Sponsors</a>
+      <a class="btn btn-ghost" href="https://discord.gg/vulnix">Discord <span class="btn-sub">comunidad</span></a>
     </div>
   </div>
 </section>
@@ -428,6 +440,7 @@
     <nav aria-label="Enlaces del proyecto">
       <ul class="foot-links">
         <li><a href="https://github.com/vulnix0x4/a-better-antivirus">GitHub</a></li>
+        <li><a href="https://discord.gg/vulnix">Discord</a></li>
         <li><a href="https://github.com/vulnix0x4/a-better-antivirus/releases">Versiones</a></li>
         <li><a href="https://github.com/vulnix0x4/a-better-antivirus/blob/main/CHANGELOG.md">Registro de cambios</a></li>
         <li><a href="https://github.com/vulnix0x4/a-better-antivirus/blob/main/SECURITY.md">Política de seguridad</a></li>

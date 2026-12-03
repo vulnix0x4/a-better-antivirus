@@ -445,8 +445,8 @@
    "<p>ABA es gratis y se hace en el tiempo libre. Si te resulta útil, puedes apoyarlo en Ko-fi o GitHub Sponsors.</p>"
   ],
   [
-   "<span class=\"btn-sub\">card or PayPal</span>",
-   "<span class=\"btn-sub\">tarjeta o PayPal</span>"
+   "<span class=\"btn-sub\">by card</span>",
+   "<span class=\"btn-sub\">con tarjeta</span>"
   ],
   [
    "<p>Free, open-source protection against infostealers. Use it alongside Windows Defender.</p>",
@@ -591,6 +591,26 @@
   [
    "<p>With automatic updates on (the default on Windows), ABA checks GitHub about once a day and installs a new version only if it's signed with ABA's release key. To get new versions a few days early, turn on <b>Get new versions early (beta)</b> in Settings › Updates. Betas are signed and checked like every release.</p>",
    "<p>Con las actualizaciones automáticas activadas (lo predeterminado en Windows), ABA consulta GitHub más o menos una vez al día y solo instala una versión nueva si está firmada con la clave de publicación de ABA. Para recibir las versiones nuevas unos días antes, activa <b>Recibir versiones antes (beta)</b> en Ajustes › Actualizaciones. Las betas se firman y se comprueban igual que cualquier versión.</p>"
+  ],
+  [
+   "<summary>Blocked by Windows Defender or your antivirus?</summary>",
+   "<summary>¿Lo bloquea Windows Defender o tu antivirus?</summary>"
+  ],
+  [
+   "<p>Antivirus programs sometimes block a new installer for a few days, until they have seen enough people run it. Each ABA release is reported to them. Meanwhile, install with this command instead: open PowerShell (right-click Start, then <b>Terminal</b>), paste it and press Enter.</p>",
+   "<p>A veces los antivirus bloquean un instalador nuevo durante unos días, hasta que lo han ejecutado suficientes personas. Cada versión de ABA se les notifica. Mientras tanto, instala con este comando: abre PowerShell (clic derecho en Inicio y luego <b>Terminal</b>), pégalo y pulsa Intro.</p>"
+  ],
+  [
+   "<p>It installs the same ABA, the app included, and gets updates the same way. Before it runs anything, it checks that the download is signed by ABA's release key.</p>",
+   "<p>Instala el mismo ABA, con la app incluida, y recibe las actualizaciones igual. Antes de ejecutar nada, comprueba que la descarga está firmada con la clave de versiones de ABA.</p>"
+  ],
+  [
+   "<p>Questions or ideas? Talk to the developer, and learn about malware and reverse engineering with the community on Discord.</p>",
+   "<p>¿Preguntas o ideas? Habla con el desarrollador y aprende sobre malware e ingeniería inversa con la comunidad en Discord.</p>"
+  ],
+  [
+   "<span class=\"btn-sub\">community</span>",
+   "<span class=\"btn-sub\">comunidad</span>"
   ]
  ]
 }

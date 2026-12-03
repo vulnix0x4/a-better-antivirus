@@ -14,6 +14,8 @@ ABA is a free, open-source infostealer detector for Windows, macOS and Linux. It
 [![Windows | macOS | Linux](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-0078D6?style=flat-square)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](LICENSE)
 [![GitGem](https://gitgem.org/api/badge/github/vulnix0x4/a-better-antivirus.svg)](https://gitgem.org/github/vulnix0x4/a-better-antivirus)
+[![Discord](https://img.shields.io/badge/Discord-join%20the%20community-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/vulnix)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-support%20ABA-FF5E5B?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/vulnix)
 
 <a href="docs/demo.mp4"><img src="docs/demo.gif" alt="A real Discord token stealer, Windows Defender off: ABA freezes it the moment it opens a bait" width="800"></a>
 
@@ -22,6 +24,8 @@ ABA is a free, open-source infostealer detector for Windows, macOS and Linux. It
 </div>
 
 Despite the name, **keep Windows Defender on.** Antivirus tries to stop malware from running; ABA is the tripwire for when something gets past it, and that's the part antivirus is bad at. ([How ABA compares](docs/comparison.md))
+
+**Come say hi on [Discord](https://discord.gg/vulnix)**: talk to the developer, suggest what ABA should catch next, or learn about malware and reverse engineering with a fun community. ABA is free and built in spare time; if it's useful to you, you can [support it](#support-aba) on [Ko-fi](https://ko-fi.com/vulnix) or [GitHub Sponsors](https://github.com/sponsors/vulnix0x4).
 
 <p align="center"><img src="docs/app-frozen.webp" alt="The ABA app after a catch: a big “Frozen.” headline, and the program that opened a fake Discord login shown as a red virus inside a block of ice, with Kill it, Unfreeze once and It's mine" width="800"></p>
 
@@ -42,10 +46,12 @@ Download **[ABA-Setup.exe](https://github.com/vulnix0x4/a-better-antivirus/relea
 > (Get-FileHash .\ABA-Setup.exe -Algorithm SHA256).Hash
 > ```
 > If it matches, click **More info → Run anyway**.
+>
+> If Windows Defender or another antivirus **blocks** ABA-Setup.exe instead, install with the [PowerShell command](#powershell) below.
 
 ### PowerShell
 
-Prefer the terminal (or want to pick every bait and response yourself)? In PowerShell:
+Prefer the terminal (or want to pick every bait and response yourself)? **Or did Windows Defender or another antivirus block ABA-Setup.exe?** Antivirus programs sometimes block a new installer for a few days, until enough people have run it (each release is reported to them as a false positive). This command installs the same ABA, the app included, and gets updates the same way. In PowerShell (right-click Start, then **Terminal**):
 
 ```powershell
 irm https://raw.githubusercontent.com/vulnix0x4/a-better-antivirus/main/install.ps1 | iex
@@ -91,6 +97,12 @@ $env:ABA_ARGS = 'install --yes --preset strict --learning 0'; irm https://raw.gi
 > Only ever paste `irm … | iex` commands from sources you trust: it's also how many infostealers get installed ("paste this to fix your PC"). This script is open, and refuses to run a download that isn't in a checksum list signed with ABA's release key.
 
 </details>
+
+## Support ABA
+
+ABA is free and open source, built in spare time. If it's useful to you, you can support it on [Ko-fi](https://ko-fi.com/vulnix) (by card, no account needed) or through [GitHub Sponsors](https://github.com/sponsors/vulnix0x4). Thank you!
+
+Questions, ideas, or just into malware and reversing? Join the [Discord](https://discord.gg/vulnix).
 
 ## Why this works
 
@@ -448,10 +460,6 @@ go build -o dist/aba.exe ./cmd/aba
 ```
 
 Admin-only integration tests (real audit rules, Security log, WFP) run in CI, or locally from an elevated shell with `ABA_INTEGRATION=1 go test ./internal/integration/`. CI also runs full end-to-end suites (install → fake stealers → freeze/kill/isolate → uninstall) on real Windows, Linux and macOS machines for every push. See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Support ABA
-
-ABA is free and open source, built in spare time. If it's useful to you, you can support it on [Ko-fi](https://ko-fi.com/vulnix) (card or PayPal, no account needed) or through [GitHub Sponsors](https://github.com/sponsors/vulnix0x4). Thank you!
 
 ## Security
 
