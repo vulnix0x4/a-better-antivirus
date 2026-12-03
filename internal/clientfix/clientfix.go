@@ -53,6 +53,9 @@ const (
 	// Injected: code of its own was written into the file. Nothing
 	// legitimate does that today.
 	Injected Kind = "injected"
+	// Empty: nothing in it (yet): caught between being emptied and written,
+	// by whatever is writing it. Judged again later, never acted on.
+	Empty Kind = "empty"
 )
 
 // Judgement is what a startup file holds, in detail.
@@ -118,6 +121,10 @@ func Judge(b []byte) Judgement {
 	j := Judgement{Size: len(b)}
 	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))
 	text := strings.ReplaceAll(string(b), "\r\n", "\n")
+	if strings.TrimSpace(text) == "" {
+		j.Kind = Empty
+		return j
+	}
 	j.Lines = strings.Count(strings.TrimRight(text, "\n"), "\n") + 1
 	stmts, ok := statements(text)
 	if !ok || !utf8.ValidString(text) {

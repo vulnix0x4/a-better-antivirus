@@ -106,6 +106,8 @@ func (s *server) clientHealth(cfg *config.Config, add func(name string, ok bool,
 				continue
 			}
 			switch seen.Kind {
+			case clientfix.Empty:
+				s.log.Printf("discord check: %s is empty (being written?): looked at again next time", f.Path)
 			case clientfix.Injected:
 				bad++
 				fix := clientfix.Restore(seen, o)

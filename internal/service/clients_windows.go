@@ -159,6 +159,17 @@ func (s *server) clientWritten(ctx context.Context, u config.UserInfo, file, key
 			s.log.Printf("discord watch: %s (pid %d) wrote code into %s (sha256 %s); put back: %v %s; evidence %s",
 				oa.ProcessName, oa.ProcessID, file, fix.SHA256, fix.Restored, fix.Problem, fix.Evidence)
 			s.clientCatch(oa, fix, got)
+			if !fix.Restored {
+				// Changed again as it was put back: now that the writer is
+				// frozen, once more.
+				clientWork.mu.Lock()
+				if again := clientfix.Look(f, o); again.Err == nil && again.Kind == clientfix.Injected {
+					fix = clientfix.Restore(again, o)
+					noteRecent(fix)
+					s.log.Printf("discord watch: %s put back again: %v %s", file, fix.Restored, fix.Problem)
+				}
+				clientWork.mu.Unlock()
+			}
 			return
 		}
 		clientWork.mu.Unlock()
@@ -178,6 +189,10 @@ func (s *server) clientWritten(ctx context.Context, u config.UserInfo, file, key
 		s.clientCatch(oa, clientfix.Fix(got, time.Now()), got)
 	case got.Kind == clientfix.Mod:
 		s.log.Printf("discord watch: %s written by %s: %s's loader and Discord's own line, left alone", file, oa.ProcessName, got.Mod)
+	case got.Kind == clientfix.Stock:
+		s.log.Printf("discord watch: %s written by %s: Discord's own", file, oa.ProcessName)
+	default:
+		s.log.Printf("discord watch: %s written by %s: still %s; the health check looks again", file, oa.ProcessName, got.Kind)
 	}
 }
 
