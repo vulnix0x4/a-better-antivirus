@@ -36,9 +36,13 @@ there is nothing to switch on.
   alert is critical whatever the program is or whoever signed it, and it
   can't be trusted from the alert.
 - **The command is taken out** right after it's written. It's a race with
-  the Windows program the malware starts next; where the malware wins, the
-  program it got started as administrator is caught on its own (next
-  section).
+  the Windows program the malware starts next, and Windows' report of the
+  write takes about a second to arrive. Where the malware wins, the program
+  the command names, running as administrator since the write, is frozen
+  and cut off with the writer (unless the command runs a script host or a
+  part of Windows: which copy is the trick's can't be told from the file).
+  And whatever it got started as administrator is caught on its own when it
+  opens a bait (next section).
 - **One alert per trick.** Windows logs a write to a key more than once;
   ABA tells you once (per program, per trap, per minute). The popup offers
   to end the program or let it go on, never to trust it, and the
@@ -105,6 +109,7 @@ suspended, the registry, the bait's reader), not ABA's log.
 | look-alike `C:\Windows \System32` | made, with a program in it | refused by Windows, writer frozen |
 | BigoApp-style task (`App_<user>`, Java as administrator at sign-in, made through CMSTPLUA) | after a restart: a warning only, Java read the bait unhindered | after a restart: critical, Java frozen the moment it opened the bait, named as started by the task the tricked program made |
 | prompt switched off (CMSTPLUA, `fodhelper.exe`) | | the same as above |
+| real Blank Grabber (writes `ms-settings`, starts `ComputerDefaults.exe`, its copy comes back as administrator in 0.4 s) | elevated, went to add itself to Defender's exclusions, checked its Discord token online, read the Exodus wallet bait, frozen then | writer caught 1.3 s after the write; both of its copies running as administrator frozen at once and cut off; no bait opened, nothing sent, no exclusion asked for |
 
 No alert at all, in the same lab, from: installing 7-Zip, Chrome, Git,
 VLC, Steam and VS Code; their first runs; setting 7-Zip as the program for

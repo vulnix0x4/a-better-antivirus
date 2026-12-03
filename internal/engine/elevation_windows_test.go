@@ -202,6 +202,62 @@ func TestHijackWriterIsCaught(t *testing.T) {
 	}
 }
 
+// Blank Grabber: its writer has fodhelper's twin (ComputerDefaults.exe) start
+// its own program again as administrator, and exits, all within half a
+// second, before Windows' report of the write arrives. The copy the trick
+// started is frozen and cut off with the alert; a copy running as
+// administrator from before the write isn't the trick's.
+func TestWhatTheTrickStartedIsFrozen(t *testing.T) {
+	e, f := elSetup("balanced")
+	now := time.Now()
+	ft := func(t time.Time) int64 { return t.UnixNano()/100 + 116444736000000000 }
+	// 2910, started by the trick, started 2911 (the fake's SuspendTree
+	// freezes a process and pid+1, its child): 2911 isn't frozen twice.
+	f.created = map[uint32]int64{2910: ft(now.Add(300 * time.Millisecond)), 2911: ft(now.Add(400 * time.Millisecond)), 2920: ft(now.Add(-time.Hour))}
+	f.gone[2900] = true // the writer, gone
+	for _, p := range []uint32{2910, 2911, 2920} {
+		f.images[p] = elStealer
+		f.elevated[p] = true
+	}
+	f.running[elStealer] = []uint32{2911, 2920, 2910}
+	a := &detect.Access{PID: 2900, Image: elStealer, Op: detect.OpElevate, Time: now, Path: `HKCU\Software\Classes\ms-settings\Shell\Open\command`,
+		Elevate: &detect.Elevate{Point: "ms-settings", Where: `HKCU\Software\Classes\ms-settings\Shell\Open\command`, Data: elStealer, Writer: "reg.exe"}}
+	e.HandleAccess(a)
+	al := only(f)
+	if al == nil || al.Tier != config.TierCritical {
+		t.Fatalf("%+v", al)
+	}
+	if !hasPID(f.suspended, 2910) || hasPID(f.suspended, 2911) || hasPID(f.suspended, 2920) {
+		t.Fatalf("suspended %v: want the trick's copy (2910, with 2911 in its tree) only", f.suspended)
+	}
+	if !al.Did(config.ActionFreeze) {
+		t.Errorf("no freeze reported: %+v", al.Actions)
+	}
+	var detail string
+	for _, ac := range al.Actions {
+		if ac.Action == config.ActionFreeze {
+			detail = ac.Detail
+		}
+	}
+	if !strings.Contains(detail, "started as administrator by the trick") {
+		t.Errorf("freeze detail %q", detail)
+	}
+
+	// A script host the command runs (cmd, PowerShell): which one is the
+	// trick's can't be told from the file; left to the bait (see above).
+	e, f = elSetup("balanced")
+	f.created = map[uint32]int64{2960: ft(now.Add(300 * time.Millisecond))}
+	f.gone[2950] = true
+	f.images[2960] = elPS
+	f.elevated[2960] = true
+	f.running[elPS] = []uint32{2960}
+	e.HandleAccess(&detect.Access{PID: 2950, Image: elStealer, Op: detect.OpElevate, Time: now, Path: `HKCU\Software\Classes\ms-settings\Shell\Open\command`,
+		Elevate: &detect.Elevate{Point: "ms-settings", Where: `HKCU\Software\Classes\ms-settings\Shell\Open\command`, Data: elPS + " -enc AAAA"}})
+	if hasPID(f.suspended, 2960) {
+		t.Errorf("froze a PowerShell by its file: %v", f.suspended)
+	}
+}
+
 // A file manager making itself the program folders open in: told, nothing
 // stopped.
 func TestFileManagerAtTheFolderPointIsOnlyTold(t *testing.T) {

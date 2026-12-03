@@ -122,7 +122,10 @@
   had its writer frozen within about a second and its command taken out; where the Windows program still started
   the payload, the payload was frozen the moment it opened a bait. The look-alike folder was refused. BigoApp-style
   Java, started as administrator by its task after a restart, read the bait unhindered before this change and was
-  frozen with it. No alert from installing and first running 7-Zip, Chrome, Git, VLC, Steam and VS Code, setting
+  frozen with it. A real Blank Grabber hands over to its copy running as administrator within half a second,
+  before Windows' report of the write arrives: that copy is frozen and cut off with the alert, before it opened
+  any bait or sent anything (without this change it read the wallet bait and checked its Discord token online
+  first). No alert from installing and first running 7-Zip, Chrome, Git, VLC, Steam and VS Code, setting
   file types, Settings' Default apps, Windows Update or a restart.
 - With Defender's real-time protection on, Defender itself stopped every classic route in the lab before ABA saw
   anything: these traps are for when it's off, replaced or blinded. One alert per trick; its popup offers to end the

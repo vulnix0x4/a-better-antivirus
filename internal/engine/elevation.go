@@ -8,7 +8,9 @@ package engine
 import (
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/vulnix0x4/a-better-antivirus/internal/classify"
 	"github.com/vulnix0x4/a-better-antivirus/internal/config"
@@ -221,6 +223,37 @@ func (e *Engine) FolderCommandBad(cmd string) (bad bool, why string) {
 		return false, name + " isn't signed by anyone Windows vouches for"
 	}
 	return false, ""
+}
+
+// trickStarted lists what a way around the prompt (oa, a hijack point's
+// write) has already started: the program its command names, running as
+// administrator, started since a moment before the write. Not where the
+// command runs a script host or a part of Windows (cmd, PowerShell…): which
+// of those is the trick's can't be told from its file, and one that opens
+// a bait is caught on its own (classify.ElevatedByTrick).
+func (e *Engine) trickStarted(oa *detect.Access) (prog string, pids []uint32) {
+	el := oa.Elevate
+	if el == nil || el.Point == detect.MockFolder || el.Warn {
+		return "", nil
+	}
+	e.mu.Lock()
+	cls := e.classifier
+	e.mu.Unlock()
+	prog = elevtrap.Program(el.Data)
+	if cls == nil || prog == "" || !filepath.IsAbs(prog) || classify.ScriptHost(filepath.Base(prog)) || cls.SystemBinary(prog) || e.Ops.IsSelf(prog) {
+		return prog, nil
+	}
+	since := oa.Time.Add(-2 * time.Second)
+	for _, p := range e.Ops.RunningImage(prog) {
+		ct := e.Ops.CreateTime(p)
+		if ct == 0 || fileTime(ct).Before(since) || !e.Ops.Elevated(p) || !e.touchable(p, prog) || e.isFrozen(p, ct) {
+			continue
+		}
+		pids = append(pids, p)
+	}
+	// Oldest first: the copy the trick started before the copies it started.
+	sort.Slice(pids, func(i, j int) bool { return e.Ops.CreateTime(pids[i]) < e.Ops.CreateTime(pids[j]) })
+	return prog, pids
 }
 
 // elevateBait is the bait an elevation attempt is about, and its name.

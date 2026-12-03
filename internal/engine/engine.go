@@ -1366,6 +1366,29 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 	// that touched the bait leaves the others free to upload, or to un-freeze it.
 	var also []string
 	blockToo := map[string]bool{}
+	// Going around the prompt: what the trick started (the program its
+	// command names, running as administrator since then) is frozen too,
+	// and cut off. The writer may have handed over to it and exited before
+	// Windows' report of the write arrived (Blank Grabber does, within half
+	// a second).
+	if access == "elevate" && v.Tier == config.TierCritical && !test && config.Has(acts, config.ActionFreeze) {
+		prog, started := e.trickStarted(oa)
+		for _, p := range started {
+			if hasPID(frozen, p) {
+				continue
+			}
+			// (Oldest first, and a copy frozen already with the copy that
+			// started it is left out: one unfreeze wouldn't undo two
+			// freezes. Not SuspendMore: it leaves administrators' alone.)
+			if more, _ := e.Ops.SuspendTree(p); len(more) > 0 {
+				frozen = append(frozen, more...)
+				also = append(also, fmt.Sprintf("%s (pid %d), started as administrator by the trick", filepath.Base(prog), p))
+			}
+		}
+		if len(started) > 0 && !sameImage(prog, image) {
+			blockToo[prog] = true
+		}
+	}
 	if len(frozen) > 0 && v.Tier == config.TierCritical && !test {
 		grow := func(root uint32, img string) {
 			if stopHost && hasPID(frozen, root) {
