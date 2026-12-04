@@ -48,7 +48,8 @@ var shield struct {
 	// lists loading, macOS's guard asking the resolver while it switches in).
 	live     atomic.Pointer[netshield.Resolver]
 	cats     []string  // the categories the set in use was built for
-	index    time.Time // lists.json's time when it was built
+	index    time.Time // lists.json's time when the routes were worked out
+	lists    string    // the stored lists' ListsStamp when the set was built
 	missing  []string  // sources without a copy yet
 	engaged  bool
 	why      string // why it isn't working ("" when it is)
@@ -176,21 +177,27 @@ func (s *server) netShield(cfg *config.Config) {
 	}
 
 	// The lists: (re)built when the categories or the stored copies changed.
+	// The index changes on every try, failed ones too: it only moves the routes.
 	cats := netshield.NormalizeCategories(cfg.NetShield.Categories)
 	var ixTime time.Time
 	if fi, err := os.Stat(netshield.IndexFile()); err == nil {
 		ixTime = fi.ModTime()
 	}
-	if !slices.Equal(cats, shield.cats) || !ixTime.Equal(shield.index) || res.CurrentSet() == nil {
+	stamp := netshield.ListsStamp(cats)
+	rebuild := !slices.Equal(cats, shield.cats) || stamp != shield.lists || res.CurrentSet() == nil
+	if rebuild {
 		set, missing := netshield.LoadSet(cats)
 		res.SetSet(set)
+		shield.lists, shield.missing = stamp, missing
+		s.log.Printf("netshield: %d names blocked (%s); %.1f MB", set.Len(), fmt.Sprint(cats), float64(set.Bytes())/1e6)
+	}
+	if rebuild || !ixTime.Equal(shield.index) {
 		tlds, routed, total := netshield.RouteTLDs(cats, netshield.MaxRouteTLDs)
 		netshield.SetRouteTLDs(tlds)
 		if runtime.GOOS == "linux" && total > 0 {
 			s.log.Printf("netshield: while a VPN claims every name, %d top-level domains come here only: %.2f%% of the listed names (the rest go to NetShield and the VPN's server at once)", len(tlds), 100*float64(routed)/float64(total))
 		}
-		shield.cats, shield.index, shield.missing = cats, ixTime, missing
-		s.log.Printf("netshield: %d names blocked (%s); %.1f MB", set.Len(), fmt.Sprint(cats), float64(set.Bytes())/1e6)
+		shield.cats, shield.index = cats, ixTime
 	}
 	s.fetchLists(cats, len(shield.missing) > 0)
 

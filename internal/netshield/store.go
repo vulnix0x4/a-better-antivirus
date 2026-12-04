@@ -139,6 +139,18 @@ var magic = []byte("ABANS1\n\x00")
 
 func listFile(id string) string { return filepath.Join(listsDir(), id+".bin") }
 
+// ListsStamp changes whenever one of the categories' stored lists is written
+// or removed (not when a download fails or brings the same list).
+func ListsStamp(ids []string) string {
+	var b strings.Builder
+	for _, src := range Sources(ids) {
+		if fi, err := os.Stat(listFile(src.ID)); err == nil {
+			fmt.Fprintf(&b, "%s %d %d;", src.ID, fi.Size(), fi.ModTime().UnixNano())
+		}
+	}
+	return b.String()
+}
+
 // SaveList writes a source's hashes.
 func SaveList(id string, hashes []uint64) error {
 	b := make([]byte, 0, 16+8*len(hashes)+32)
