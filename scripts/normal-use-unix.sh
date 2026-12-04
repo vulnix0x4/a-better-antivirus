@@ -56,7 +56,10 @@ sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
 firefox_dirs() { if [ "$OS" = Darwin ]; then echo "$HOME/Library/Application Support/Firefox"; else echo "$HOME/.mozilla/firefox"; echo "$HOME/.config/mozilla/firefox"; echo "$HOME/snap/firefox/common/.mozilla/firefox"; fi; }
 # Firefox made its folder and is running. (Not a particular file in it:
 # where newer versions put which file keeps changing.)
-firefox_profile() { pgrep -f -i firefox >/dev/null && firefox_dirs | while read -r d; do [ -n "$(ls -A "$d" 2>/dev/null)" ] && echo yes; done | grep -q yes; }
+# (A loop, not a pipeline: with pipefail, the loop's last test failing for a
+# folder that isn't there would fail the whole pipeline.)
+firefox_any() { local d; while read -r d; do [ -n "$(ls -A "$d" 2>/dev/null)" ] && return 0; done < <(firefox_dirs); return 1; }
+firefox_profile() { pgrep -f -i firefox >/dev/null && firefox_any; }
 
 # Programs are started the way a person starts them: on a Mac through
 # LaunchServices (`open`), on Linux on a virtual screen, detached from this
@@ -126,7 +129,7 @@ else
 fi
 [ $HAS_FF = 1 ] && ok "Firefox is here" || warn "no Firefox on this machine: its first start isn't tested here"
 firefox_dirs | while read -r d; do rm -rf "$d"; done
-firefox_dirs | while read -r d; do [ -e "$d" ] && echo y; done | grep -q y && fail "Firefox still has a profile" || ok "Firefox has never been started here (its first start comes with ABA on)"
+firefox_any && fail "Firefox still has a profile" || ok "Firefox has never been started here (its first start comes with ABA on)"
 # Chrome is used once before ABA arrives, so ABA plants its fake profile in it
 # and Firefox's first start finds a profile to offer an import from.
 [ $HAS_CHROME = 1 ] && start_app chrome https://example.com/
