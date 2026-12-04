@@ -2,12 +2,30 @@
 
 ## Unreleased
 
-**A damaged state file never loses what ABA has to undo**
+**A stealer's copy running as a Windows service is frozen at once**
 
-- When its state file is damaged, ABA reads a backup copy of it (#139). That copy now follows at once everything ABA
-  would have to undo after an incident: the network adapters it turned off, an isolation, the programs it froze or
-  blocked, the baits and audit rules it added. It used to be refreshed every 10 minutes, so a file damaged right
-  after an incident could leave the PC offline with nothing on record to say which adapters to turn back on.
+- A real stealer (Salat) installed a copy of itself as a Windows service, run from your AppData folder. The instant
+  freeze let every service through, so that copy read the fake wallets for about 15 seconds before ABA's slower
+  check froze it. A service that isn't properly signed and runs from a folder anyone can write to is now frozen the
+  moment it opens a bait; real services are judged as before.
+
+**An alert closes once you trust its program another way**
+
+- When an alert stopped nothing (Balanced mode only warns about some signed programs) and you then trusted that
+  program from the Trusted page or `aba ignore add`, the alert stayed open, and the app showed "Caught." about it
+  every time it started. It now closes by itself ("you trusted this program") and stays in History. An alert where
+  something was frozen or cut off still waits for your answer.
+- The "Caught." screen no longer tells you to press Unfreeze when there is no Unfreeze button.
+
+**A damaged state file no longer stops ABA for good**
+
+- Before v0.12.0 a power cut could leave ABA's state file full of zeros, and then the service wouldn't start and
+  Setup couldn't repair or uninstall it ("invalid character '\x00'", #139). v0.12.0 stops that happening; now a
+  file already damaged is read from a backup copy, or started fresh. The damaged file is kept next to it.
+- That backup copy follows at once everything ABA would have to undo after an incident: the network adapters it
+  turned off, an isolation, the programs it froze or blocked, the baits and audit rules it added. Refreshed only
+  every 10 minutes, a file damaged right after an incident could have left the PC offline with nothing on record to
+  say which adapters to turn back on.
 
 **Firefox isn't frozen the first time you open it**
 
