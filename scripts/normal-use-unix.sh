@@ -37,6 +37,8 @@ fail() {
   sudo aba release >/dev/null 2>&1 || true
   printf '\n---- alerts ----\n'; alerts | jq -c '.[] | {id, tier, status, title, image: .process.image, reasons: .verdict.reasons, actions: [.actions[]? | {action, ok}]}' 2>/dev/null || true
   printf '\n---- service.log ----\n'; sudo tail -n 150 "$DATA/service.log" 2>/dev/null || true
+  for f in "${LOGS:-/nonexistent}"/*.log; do [ -s "$f" ] && { printf '\n---- %s ----\n' "$(basename "$f")"; tail -n 40 "$f"; }; done
+  ps -eo pid,stat,comm 2>/dev/null | grep -i -E 'chrome|firefox|safari' | head -20
   exit 1
 }
 check() { local m=$1; shift; "$@" >/dev/null 2>&1 && ok "$m" || fail "$m"; }
@@ -55,20 +57,32 @@ firefox_profile() { firefox_dirs | while read -r d; do [ -e "$d/profiles.ini" ] 
 # LaunchServices (`open`), on Linux on a virtual screen, detached from this
 # script either way.
 CHROME_ARGS=(--no-first-run --no-default-browser-check)
+LOGS=$(mktemp -d /tmp/aba-normal-use.XXXXXX)
+# Every step that talks to the desktop gets a time limit (macOS has no
+# `timeout`): a prompt nobody can answer must fail the run, not hang it.
+limit() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }
+if [ "$OS" = Linux ]; then
+  command -v Xvfb >/dev/null || timeout 300 sudo apt-get install -y -qq -o Acquire::Retries=3 xvfb >/dev/null || { echo "no Xvfb" >&2; exit 1; }
+  # One virtual screen for every app, like a desktop session.
+  export DISPLAY=:99
+  (setsid Xvfb :99 -screen 0 1280x800x24 >"$LOGS/xvfb.log" 2>&1 < /dev/null &)
+  sleep 2
+fi
 start_app() { # name url...
   local name=$1; shift
   if [ "$OS" = Darwin ]; then
     case $name in
-      chrome)  open -na "Google Chrome" --args "${CHROME_ARGS[@]}" "$@" ;;
-      firefox) open -a Firefox "$@" ;;
-      safari)  open -a Safari "$@" ;;
-    esac
+      chrome)  limit 30 open -na "Google Chrome" --args "${CHROME_ARGS[@]}" "$@" ;;
+      firefox) limit 30 open -a Firefox "$@" ;;
+      safari)  limit 30 open -a Safari "$@" ;;
+    esac || warn "open $name didn't return in time"
   else
     case $name in
-      chrome)  setsid xvfb-run -a google-chrome "${CHROME_ARGS[@]}" --no-sandbox "$@" >/dev/null 2>&1 < /dev/null & ;;
-      firefox) setsid xvfb-run -a firefox "$@" >/dev/null 2>&1 < /dev/null & ;;
+      chrome)  (setsid nohup google-chrome "${CHROME_ARGS[@]}" "$@" >>"$LOGS/chrome.log" 2>&1 < /dev/null &) ;;
+      firefox) (setsid nohup firefox "$@" >>"$LOGS/firefox.log" 2>&1 < /dev/null &) ;;
     esac
   fi
+  ok "started $name"
 }
 quit_apps() {
   # (Not `osascript -e 'quit app'`: that asks for Automation permission and
@@ -80,7 +94,6 @@ has_firefox() { if [ "$OS" = Darwin ]; then [ -d /Applications/Firefox.app ]; el
 # =====================================================================
 say "Before ABA: the apps people have are there"
 command -v jq >/dev/null || fail "jq is needed"
-[ "$OS" = Linux ] && { command -v xvfb-run >/dev/null || sudo apt-get install -y -qq xvfb >/dev/null || fail "no xvfb"; }
 mkdir -p "$HOME/Documents" "$HOME/Downloads" "$HOME/Desktop"
 if [ "$OS" = Darwin ]; then
   csrutil status | grep -q disabled || fail "System Integrity Protection is on: a throwaway Mac with it off is needed"
