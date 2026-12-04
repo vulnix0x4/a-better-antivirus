@@ -162,14 +162,26 @@ func SubcategoryAudit(g windows.GUID) (uint32, error) {
 }
 
 // SetSubcategoryAudit sets an audit subcategory's flags exactly.
+// AuditSetSystemPolicy only adds: given Success while Success and Failure
+// are on, it leaves both on (the lab: an uninstall left Failure on that
+// way). So a flag that has to go is cleared first, by setting none.
 func SetSubcategoryAudit(g windows.GUID, flags uint32) error {
 	if err := EnablePrivilege(SeSecurityPrivilege); err != nil {
 		return err
 	}
 	info := flags & (AuditSuccess | AuditFailure)
+	if cur, err := SubcategoryAudit(g); err == nil && info != 0 && cur&^info != 0 {
+		if err := setAuditInfo(g, auditNone); err != nil {
+			return err
+		}
+	}
 	if info == 0 {
 		info = auditNone
 	}
+	return setAuditInfo(g, info)
+}
+
+func setAuditInfo(g windows.GUID, info uint32) error {
 	p := auditPolicyInformation{SubCategory: g, Info: info}
 	r, _, e := procAuditSetSystemPolicy.Call(uintptr(unsafe.Pointer(&p)), 1)
 	if r == 0 {

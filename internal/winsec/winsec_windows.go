@@ -203,21 +203,10 @@ func FileSystemAudit() (uint32, error) {
 	return out.Info & (AuditSuccess | AuditFailure), nil
 }
 
-// SetFileSystemAudit sets the "File System" subcategory flags exactly.
+// SetFileSystemAudit sets the "File System" subcategory flags exactly (see
+// SetSubcategoryAudit).
 func SetFileSystemAudit(flags uint32) error {
-	if err := EnablePrivilege(SeSecurityPrivilege); err != nil {
-		return err
-	}
-	info := flags & (AuditSuccess | AuditFailure)
-	if info == 0 {
-		info = auditNone
-	}
-	p := auditPolicyInformation{SubCategory: FileSystemAuditGUID, Info: info}
-	r, _, e := procAuditSetSystemPolicy.Call(uintptr(unsafe.Pointer(&p)), 1)
-	if r == 0 {
-		return fmt.Errorf("AuditSetSystemPolicy: %w", e)
-	}
-	return nil
+	return SetSubcategoryAudit(FileSystemAuditGUID, flags)
 }
 
 // EnsureFileSystemAudit turns on success auditing, preserving failure auditing.

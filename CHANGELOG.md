@@ -140,6 +140,9 @@
   Uninstalling puts everything back, including the setting that keeps the keys apps make under your file types
   from taking the traps' audit rule (left behind on hundreds of those keys before this was caught in testing:
   harmless, but not how Windows was).
+- Uninstalling puts Windows' audit settings back exactly. On a PC that already logged file accesses before ABA
+  (common on work PCs), the "failed access" logging these traps add stayed on after uninstall: Windows only adds
+  audit settings when asked for fewer, so ABA now clears the setting first and then sets what was there.
 - Keys Windows deletes and makes again under the same name (it does that to a Store app's keys whenever it
   registers the app again) are kept from logging too: before, they inherited the traps' audit rule anew and wrote
   to the Security log for nothing.
