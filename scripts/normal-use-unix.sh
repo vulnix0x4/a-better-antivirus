@@ -38,7 +38,9 @@ fail() {
   printf '\n---- alerts ----\n'; alerts | jq -c '.[] | {id, tier, status, title, image: .process.image, reasons: .verdict.reasons, actions: [.actions[]? | {action, ok}]}' 2>/dev/null || true
   printf '\n---- service.log ----\n'; sudo tail -n 150 "$DATA/service.log" 2>/dev/null || true
   for f in "${LOGS:-/nonexistent}"/*.log; do [ -s "$f" ] && { printf '\n---- %s ----\n' "$(basename "$f")"; tail -n 40 "$f"; }; done
-  ps -eo pid,stat,comm 2>/dev/null | grep -i -E 'chrome|firefox|safari' | head -20
+  ps -axo pid,stat,args 2>/dev/null | grep -i -E 'chrome|firefox|safari|xvfb' | grep -v grep | cut -c1-160 | head -20
+  ls -la "$HOME/.mozilla" "$HOME/.config/mozilla" "$HOME/snap/firefox" 2>&1 | head -20
+  command -v firefox && ls -la "$(command -v firefox)"
   exit 1
 }
 check() { local m=$1; shift; "$@" >/dev/null 2>&1 && ok "$m" || fail "$m"; }
@@ -50,7 +52,8 @@ baits()  { state | jq -r '[.baits[]?.files[]?.path] | sort | .[]'; }
 running() { if [ "$OS" = Darwin ]; then sudo launchctl print system/$LABEL 2>/dev/null | grep -q 'state = running'; else systemctl is-active --quiet file-access-monitor.service; fi; }
 installed_aba() { readlink -f "$(command -v aba)" 2>/dev/null || python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' "$(command -v aba)"; }
 sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
-firefox_dirs() { if [ "$OS" = Darwin ]; then echo "$HOME/Library/Application Support/Firefox"; else echo "$HOME/.mozilla/firefox"; echo "$HOME/snap/firefox/common/.mozilla/firefox"; fi; }
+# (Newer Firefox on Linux keeps new profiles in ~/.config/mozilla.)
+firefox_dirs() { if [ "$OS" = Darwin ]; then echo "$HOME/Library/Application Support/Firefox"; else echo "$HOME/.mozilla/firefox"; echo "$HOME/.config/mozilla/firefox"; echo "$HOME/snap/firefox/common/.mozilla/firefox"; fi; }
 firefox_profile() { firefox_dirs | while read -r d; do [ -e "$d/profiles.ini" ] && echo yes; done | grep -q yes; }
 
 # Programs are started the way a person starts them: on a Mac through
@@ -138,7 +141,9 @@ sudo cp "$NEW" "$UPD/aba-ci-update"
 sudo chmod 755 "$UPD/aba-ci-update"
 sudo "$UPD/aba-ci-update" update apply --file "$UPD/aba-ci-update" --from "$OLD" || fail "update apply"
 check "the service is running" wait_until 60 running
-check "the installed aba is this build's, byte for byte" test "$(sha "$(installed_aba)")" = "$(sha "$NEW")"
+# (By version, not by bytes: on a Mac the program is signed again in its
+# bundle once it's in place.)
+check "the installed aba is this build ($("$NEW" --version | awk '{print $NF}'))" test "$(aba --version | awk '{print $NF}')" = "$("$NEW" --version | awk '{print $NF}')"
 check "ABA records the update" wait_until 30 bash -c "sudo cat '$DATA/state.json' | jq -r '.update.lastResult // \"\"' | grep -q 'updated from'"
 CFG=$(config)
 for k in preset autoUpdate clipboardBait minerTrap phoneMinTier instantFreeze canaryEnabled updateChannel; do
