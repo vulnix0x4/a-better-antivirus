@@ -536,6 +536,26 @@ func TestLoadSetFromFiles(t *testing.T) {
 	check([]string{"hagezi-fake", "hagezi-popupads"}, "hagezi-tif", "hagezi-multi")
 }
 
+func TestListsStamp(t *testing.T) {
+	dir := t.TempDir()
+	old := Dir
+	Dir = func() string { return dir }
+	defer func() { Dir = old }()
+	ids := []string{"malware"}
+	SaveList("hagezi-tif", []uint64{1, 2})
+	a := ListsStamp(ids)
+	// A try that only touches the index (a failed download) changes nothing.
+	if SaveIndex(Index{Sources: map[string]SourceState{"hagezi-tif": {LastError: "offline"}}}); ListsStamp(ids) != a {
+		t.Error("changed by the index")
+	}
+	SaveList("hagezi-tif", []uint64{1, 2, 3})
+	b := ListsStamp(ids)
+	os.Remove(listFile("hagezi-tif"))
+	if a == "" || b == a || ListsStamp(ids) == b || ListsStamp(ids) != "" {
+		t.Errorf("stamps %q %q %q", a, b, ListsStamp(ids))
+	}
+}
+
 func TestDue(t *testing.T) {
 	now := time.Now()
 	if !Due(SourceState{}, now) {

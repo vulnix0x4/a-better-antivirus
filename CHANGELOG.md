@@ -18,6 +18,8 @@
 - The block lists are read from disk a little at a time, never whole: the check the service makes every minute
   no longer churns through tens of MB, and an update builds the new set in 19 MB instead of 51 MB (default lists,
   two million names). Blocking works the same and is just as fast.
+- The set is only built again when a list itself changed: a download that failed (offline, say) or brought the
+  same list no longer rebuilds it.
 
 ## v0.12.0
 
