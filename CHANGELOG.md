@@ -23,6 +23,11 @@
   yourself, and you can trust the app from the alert.
 - Not done: what an excluded folder holds isn't treated as suspect on its own, and a policy set through a remote
   WMI call is named as Windows' WMI host (a warning, not a freeze).
+- Edge keeps a copy of Google's Widevine (the part that plays protected video) in its own folder, signed by Google
+  rather than Microsoft. When an Edge update put it into a new version folder, the watch took it for a program
+  dropped there and moved it aside, which could have broken Netflix-style video in Edge. Google's signature now
+  counts in Edge's folder, and a file the watch only finds on a later sweep is judged by when it was noticed, not
+  by its file date (an update copies old dates along).
 
 **A Mac stealer's fake password window is frozen before you can type in it (macOS)**
 
@@ -132,7 +137,12 @@
   anything: these traps are for when it's off, replaced or blinded. One alert per trick; its popup offers to end the
   program or let it go on, never to trust it.
 - What this changes on your PC, and the gaps that remain: [docs/admin-prompt-traps.md](docs/admin-prompt-traps.md).
-  Uninstalling puts everything back.
+  Uninstalling puts everything back, including the setting that keeps the keys apps make under your file types
+  from taking the traps' audit rule (left behind on hundreds of those keys before this was caught in testing:
+  harmless, but not how Windows was).
+- Keys Windows deletes and makes again under the same name (it does that to a Store app's keys whenever it
+  registers the app again) are kept from logging too: before, they inherited the traps' audit rule anew and wrote
+  to the Security log for nothing.
 
 **ABA's settings survive a power cut**
 
