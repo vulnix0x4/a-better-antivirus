@@ -222,13 +222,10 @@ html:not([data-gfx=full]) .panel{background:linear-gradient(155deg,rgb(var(--c38
 .rq-i b{display:block;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rq-i p{font-size:12.5px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rq-i time{font-size:12.5px;color:var(--ink3);white-space:nowrap}
-.h-test{right:28px;top:580px;bottom:28px;width:340px;min-height:200px;padding:20px 22px;
-  background:linear-gradient(160deg,rgb(var(--c255-207-102)/.13),rgb(var(--c255-207-102)/.03) 45%,rgb(var(--c20-24-22)/.7));
-  box-shadow:inset 0 0 0 1px rgb(var(--c255-207-102)/.42),inset 0 1px 0 rgb(var(--c255-207-102)/.3),0 0 34px -8px rgb(var(--c255-207-102)/.32),0 22px 40px -20px rgb(var(--sh)/var(--sha))}
+.h-test{right:28px;top:580px;bottom:28px;width:340px;min-height:200px;padding:20px 22px}
 .tl-top{display:flex;justify-content:space-between;align-items:flex-start}
 .h-test strong{display:block;font:600 25px/1.1 var(--disp);margin-top:16px;letter-spacing:-.01em}
 .h-test p{color:var(--ink2);font-size:14px;margin-top:8px;max-width:200px}
-.h-test .play{color:#2b1e00;background:linear-gradient(160deg,#fff1c8,var(--amber) 55%,#e0a93a);box-shadow:inset 0 1px 0 #fff8e0,0 14px 26px -6px rgba(255,207,102,.6)}
 .play{position:absolute;right:20px;bottom:20px;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-size:24px;color:#06202f;
   background:linear-gradient(160deg,#eaf7ff,var(--ice) 50%,#63aee0);box-shadow:inset 0 1px 0 #fff,0 14px 26px -6px rgba(166,219,255,.7);transition:filter .2s,transform .15s}
 .play:hover:not(:disabled){filter:brightness(1.08);transform:scale(1.05)}
