@@ -113,7 +113,7 @@ jobs:
       # half made, with no macOS or Linux files.
       - name: Attest build provenance
         continue-on-error: true
-        uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3.2.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-checksums: dist-attest.txt
 
@@ -188,7 +188,7 @@ jobs:
         run: bash scripts/packages-linux.sh dist-linux
       - name: Attest build provenance
         continue-on-error: true # (files already uploaded: see the Windows job)
-        uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3.2.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-checksums: dist-linux/SHA256SUMS-linux.txt
 
@@ -227,7 +227,7 @@ jobs:
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
       - name: Attest build provenance
         continue-on-error: true # (files already uploaded: see the Windows job)
-        uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3.2.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-checksums: dist-macos/SHA256SUMS-macos.txt
 
