@@ -186,6 +186,32 @@ func who(pids []uint32) string {
 	return strings.Join(out, "; ")
 }
 
+// reportFor waits up to d for a report that names one of pids, and returns
+// nil if none came. Reports naming only other programs are logged and skipped: on
+// GitHub's machines an outside program (seen: the runner's provjobd.exe)
+// sometimes opens a new file in the test's temp folder, and the watcher is
+// right to report that open. A report naming one of pids together with others
+// is returned as it is, for the caller to judge.
+func reportFor(t *testing.T, ch chan opened, d time.Duration, pids ...int) *opened {
+	t.Helper()
+	deadline := time.After(d)
+	for {
+		select {
+		case o := <-ch:
+			for _, p := range o.pids {
+				for _, want := range pids {
+					if p == uint32(want) {
+						return &o
+					}
+				}
+			}
+			t.Logf("skipped a report about another program: %+v (%s)", o, who(o.pids))
+		case <-deadline:
+			return nil
+		}
+	}
+}
+
 func newBait(t *testing.T) string {
 	bait := filepath.Join(t.TempDir(), "passwords.txt")
 	os.WriteFile(bait, []byte("email / hunter2\r\n"), 0o644)
@@ -198,18 +224,17 @@ func TestGhostOpenIsAttributed(t *testing.T) {
 	bait := newBait(t)
 	_, ch := watch(t, bait)
 	c := helper(t, "ghost-read", bait)
-	select {
-	case o := <-ch:
-		if !o.ghost || len(o.pids) != 1 || o.pids[0] != uint32(c.Process.Pid) {
-			t.Fatalf("reported %+v (%s), want a ghost open by %d", o, who(o.pids), c.Process.Pid)
-		}
-		if o.ahead && o.got {
-			t.Fatal("reported ahead of letting go, yet it had already read the bait")
-		}
-		t.Logf("ghost opener %d attributed (ahead of the read: %v)", c.Process.Pid, o.ahead)
-	case <-time.After(10 * time.Second):
+	o := reportFor(t, ch, 10*time.Second, c.Process.Pid)
+	if o == nil {
 		t.Fatal("the ghost open went unnoticed")
 	}
+	if !o.ghost || len(o.pids) != 1 {
+		t.Fatalf("reported %+v (%s), want a ghost open by %d", *o, who(o.pids), c.Process.Pid)
+	}
+	if o.ahead && o.got {
+		t.Fatal("reported ahead of letting go, yet it had already read the bait")
+	}
+	t.Logf("ghost opener %d attributed (ahead of the read: %v)", c.Process.Pid, o.ahead)
 }
 
 // Same, for the variant that never asks for read access at all: open for
@@ -219,13 +244,12 @@ func TestGhostExecuteMappingIsAttributed(t *testing.T) {
 	bait := newBait(t)
 	_, ch := watch(t, bait)
 	c := helper(t, "ghost-map", bait)
-	select {
-	case o := <-ch:
-		if !o.ghost || len(o.pids) != 1 || o.pids[0] != uint32(c.Process.Pid) {
-			t.Fatalf("reported %+v (%s), want a ghost open by %d", o, who(o.pids), c.Process.Pid)
-		}
-	case <-time.After(10 * time.Second):
+	o := reportFor(t, ch, 10*time.Second, c.Process.Pid)
+	if o == nil {
 		t.Fatal("the ghost open went unnoticed")
+	}
+	if !o.ghost || len(o.pids) != 1 {
+		t.Fatalf("reported %+v (%s), want a ghost open by %d", *o, who(o.pids), c.Process.Pid)
 	}
 	waitFile(t, bait+".ready")
 	if b, _ := os.ReadFile(bait + ".got"); string(b) != "email / " {
@@ -243,10 +267,10 @@ func TestAttributeHolderIsNotTheOpener(t *testing.T) {
 	os.Remove(bait + ".ready")
 	after := helper(t, "hold-attrs", bait) // and one that turns up afterwards
 	waitFile(t, bait+".ready")
-	select {
-	case o := <-ch:
-		t.Fatalf("an attribute-only open was reported: %+v", o)
-	case <-time.After(400 * time.Millisecond):
+	// Within 400 ms neither holder may be reported (an opener from outside
+	// the test, see reportFor, is let through).
+	if o := reportFor(t, ch, 400*time.Millisecond, before.Process.Pid, after.Process.Pid); o != nil {
+		t.Fatalf("an attribute-only open was reported: %+v", *o)
 	}
 	reader := exec.Command("cmd.exe", "/c", "type", bait, ">", bait+".out")
 	reader.Start()

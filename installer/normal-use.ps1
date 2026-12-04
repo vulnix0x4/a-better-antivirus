@@ -180,9 +180,26 @@ if ($Apps) {
 
 # Chrome and Edge get used before ABA arrives, so ABA plants its fake profile
 # inside them and Firefox's first start finds their profiles to import from.
-Open $chrome @('--no-first-run', '--no-default-browser-check', 'https://example.com/') | Out-Null
-Open $edge @('--no-first-run', '--no-default-browser-check', 'https://example.org/') | Out-Null
-Check (WaitFor { (Test-Path "$env:LOCALAPPDATA\Google\Chrome\User Data\Local State") -and (Test-Path "$env:LOCALAPPDATA\Microsoft\Edge\User Data\Local State") } 60) 'Chrome and Edge made their profiles'
+# A browser's very first start on a fresh runner can take minutes (seen on
+# Windows on Arm, before ABA is even installed): one that hasn't made its
+# profile after a minute is started again, and each gets 3 minutes in all.
+$profiles = [ordered]@{
+    Chrome = @{ exe = $chrome; url = 'https://example.com/'; state = "$env:LOCALAPPDATA\Google\Chrome\User Data\Local State" }
+    Edge   = @{ exe = $edge; url = 'https://example.org/'; state = "$env:LOCALAPPDATA\Microsoft\Edge\User Data\Local State" }
+}
+foreach ($b in $profiles.Values) { Open $b.exe @('--no-first-run', '--no-default-browser-check', $b.url) | Out-Null }
+foreach ($name in $profiles.Keys) {
+    $b = $profiles[$name]
+    if (-not (WaitFor { Test-Path $b.state } 60)) {
+        Warn "$name hadn't made its profile after a minute; starting it again"
+        Open $b.exe @('--no-first-run', '--no-default-browser-check', $b.url) | Out-Null
+        if (-not (WaitFor { Test-Path $b.state } 120)) {
+            Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $b.exe } | Format-Table Id, StartTime, Path -AutoSize | Out-Host
+            Fail "$name made its profile (no $($b.state) after 3 minutes)"
+        }
+    }
+    Ok "$name made its profile"
+}
 Start-Sleep -Seconds 5
 CloseAll
 
