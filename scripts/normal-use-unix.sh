@@ -15,8 +15,9 @@
 set -uo pipefail
 
 abs() { (cd "$(dirname "$1")" && echo "$(pwd)/$(basename "$1")"); }
-PREV=$(abs "${1:?usage: normal-use-unix.sh <older release> <this build's aba>}")
-NEW=$(abs "${2:?usage: normal-use-unix.sh <older release> <this build's aba>}")
+USAGE="usage: normal-use-unix.sh <older release> <this build of aba>"
+PREV=$(abs "${1:?$USAGE}")
+NEW=$(abs "${2:?$USAGE}")
 OS=$(uname)
 if [ "$OS" = Darwin ]; then
   SUPPORT="/Library/Application Support/File Access Monitor"
@@ -70,7 +71,8 @@ start_app() { # name url...
   fi
 }
 quit_apps() {
-  if [ "$OS" = Darwin ]; then for a in "Google Chrome" Firefox Safari; do osascript -e "quit app \"$a\"" >/dev/null 2>&1; done; sleep 2; fi
+  # (Not `osascript -e 'quit app'`: that asks for Automation permission and
+  # waits for a click that never comes.)
   pkill -f -i 'google-chrome|Google Chrome|firefox|Safari' >/dev/null 2>&1 || true
 }
 has_firefox() { if [ "$OS" = Darwin ]; then [ -d /Applications/Firefox.app ]; else command -v firefox >/dev/null; fi; }
