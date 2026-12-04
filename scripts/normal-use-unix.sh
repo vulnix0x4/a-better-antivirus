@@ -54,7 +54,9 @@ installed_aba() { readlink -f "$(command -v aba)" 2>/dev/null || python3 -c 'imp
 sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
 # (Newer Firefox on Linux keeps new profiles in ~/.config/mozilla.)
 firefox_dirs() { if [ "$OS" = Darwin ]; then echo "$HOME/Library/Application Support/Firefox"; else echo "$HOME/.mozilla/firefox"; echo "$HOME/.config/mozilla/firefox"; echo "$HOME/snap/firefox/common/.mozilla/firefox"; fi; }
-firefox_profile() { firefox_dirs | while read -r d; do [ -e "$d/profiles.ini" ] && echo yes; done | grep -q yes; }
+# A profile Firefox made: its profiles.ini, or (newer Firefox on Linux, which
+# writes that later) a profile folder with its times.json.
+firefox_profile() { firefox_dirs | while read -r d; do { [ -e "$d/profiles.ini" ] || [ -n "$(find "$d" -maxdepth 3 -name times.json 2>/dev/null | head -n1)" ]; } && echo yes; done | grep -q yes; }
 
 # Programs are started the way a person starts them: on a Mac through
 # LaunchServices (`open`), on Linux on a virtual screen, detached from this
