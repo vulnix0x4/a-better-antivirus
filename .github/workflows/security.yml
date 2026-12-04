@@ -71,11 +71,13 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           queries: security-extended
-          # Vendored libraries aren't ABA's code to fix.
+          # Vendored libraries aren't ABA's code to fix. site/app is the website
+          # demo, built from cmd/aba-app/frontend (scanned) with three.js bundled in.
           config: |
             paths-ignore:
               - cmd/aba-app/frontend/vendor
               - third_party
+              - site/app
       - if: matrix.language == 'go'
         env:
           GOOS: windows
