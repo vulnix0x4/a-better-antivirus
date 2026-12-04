@@ -210,13 +210,19 @@ while (((Get-Date) - $t0).TotalSeconds -lt 100) {
 }
 
 Step 'Nothing was frozen and nothing was flagged'
-$new = @(Alerts | Where-Object { $alertsBefore -notcontains $_.id })
-foreach ($a in $new) { Write-Host "  alert: $($a | ConvertTo-Json -Depth 4 -Compress)" }
+$all = @(Alerts | Where-Object { $alertsBefore -notcontains $_.id })
+# A read ABA judged legitimate is only noted (tier info, no popup, nothing
+# done): Edge reading the Desktop a minute after it starts is one (#35).
+# Anything more is a false alarm a person would see.
+$noted = @($all | Where-Object { $_.tier -eq 'info' -and -not @($_.actions).Count })
+$new = @($all | Where-Object { $noted -notcontains $_ })
+foreach ($a in $noted) { Write-Host "  noted (fine): $($a.title) [$($a.verdict.reasons -join '; ')]" }
+foreach ($a in $new) { $a.process.connections = $null; Write-Host "  alert: $($a | ConvertTo-Json -Depth 4 -Compress)" }
 $frozen = @((State).frozen)
 foreach ($f in $frozen) { if ($f) { Write-Host "  frozen: $($f | ConvertTo-Json -Depth 3 -Compress)" } }
 Check ($frozenSeen.Count -eq 0) "no program was frozen$(if ($frozenSeen.Count) { ': ' + ($frozenSeen.Keys -join ', ') })"
 Check (-not ($frozen | Where-Object { $_ })) 'ABA holds nothing frozen'
-Check ($new.Count -eq 0) "no alert was raised ($($new.Count))"
+Check ($new.Count -eq 0) "no warning or alert was raised ($($new.Count))"
 foreach ($x in @(@{ n = 'Chrome'; p = 'chrome' }, @{ n = 'Edge'; p = 'msedge' }, @{ n = 'Firefox'; p = 'firefox' })) {
     Check (Get-Process $x.p -ErrorAction SilentlyContinue) "$($x.n) is still running"
 }
