@@ -962,6 +962,46 @@ func TestInstantFreezesElevatedStealers(t *testing.T) {
 	}
 }
 
+// Lab, real Salat Stealer (v0.12.0): it wrote a copy of itself to
+// AppData\Local\Publishers\msedge.exe and started it as a SYSTEM service.
+// Instant freeze let every program in session 0 through, so that copy read
+// the wallet baits for 15 s until the event log froze it. An unsigned
+// "service" from a folder anyone can write to is judged inside the open now;
+// real services (signed, or in Program Files / Windows) still go to the
+// event log.
+func TestInstantFreezesStealerRunningAsService(t *testing.T) {
+	e, f := setup("balanced")
+	e.cfg.InstantFreeze = true
+	dropped := `C:\Users\bob\AppData\Local\Publishers\msedge.exe`
+	f.images[3001] = dropped
+	f.session0 = map[uint32]bool{3001: true, 3002: true, 3003: true, 3004: true}
+	f.elevated[3001] = true
+	if ok, why := e.DecideInstantWhy(3001, metamaskBait); !ok {
+		t.Fatalf("an unsigned program from AppData running as a service: frozen inside the open, got %s", why)
+	}
+
+	signed := `C:\ProgramData\Vendor\agent.exe`
+	f.images[3002] = signed
+	f.elevated[3002] = true
+	f.sigs[signed] = provenance.Result{Signed: true, Valid: true, Signer: "Vendor Inc"}
+	if ok, why := e.DecideInstantWhy(3002, desktopBait); ok {
+		t.Fatalf("a signed service: left to the event log, got %s", why)
+	}
+	pf := `C:\Program Files\Vendor\svc.exe`
+	f.images[3003] = pf
+	f.elevated[3003] = true
+	if ok, why := e.DecideInstantWhy(3003, desktopBait); ok {
+		t.Fatalf("an unsigned service in Program Files (only admins put it there): left to the event log, got %s", why)
+	}
+	forged := `C:\Users\bob\AppData\Roaming\svc.exe`
+	f.images[3004] = forged
+	f.elevated[3004] = true
+	f.sigs[forged] = provenance.Result{Signed: true, Valid: false, Error: "The digital signature of the object did not verify."}
+	if ok, why := e.DecideInstantWhy(3004, desktopBait); !ok {
+		t.Fatalf("a service from AppData with a broken signature: frozen inside the open, got %s", why)
+	}
+}
+
 // An administrator's tool is judged by what it is, as the event log judges
 // it: a signed one isn't frozen inside the open, and its reads of several
 // apps' data don't make it a sweeper (backup and admin tools go through

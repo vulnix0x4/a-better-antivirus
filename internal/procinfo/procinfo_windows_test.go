@@ -4,6 +4,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -55,6 +56,39 @@ func TestSuspendResumeKillTree(t *testing.T) {
 	for _, p := range frozen {
 		if Alive(p, 0) {
 			t.Fatalf("pid %d still alive after KillTree", p)
+		}
+	}
+}
+
+// A stealer that starts a genuine, signed program and works through it (lab:
+// Arechclient2 starts a hidden Chrome, which starts its own crash handler):
+// freezing the stealer freezes that program and what it started too,
+// signature or not.
+func TestSuspendTreeTakesSignedChildrenAndGrandchildren(t *testing.T) {
+	cmd := exec.Command("cmd.exe", "/c", "cmd.exe", "/c", "ping", "-n", "30", "127.0.0.1")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer KillTree(uint32(cmd.Process.Pid))
+	pid := uint32(cmd.Process.Pid)
+	time.Sleep(800 * time.Millisecond)
+
+	frozen, err := SuspendTree(pid)
+	defer func() {
+		for _, p := range frozen {
+			Resume(p)
+		}
+	}()
+	if err != nil || len(frozen) < 3 {
+		t.Fatalf("SuspendTree = %v, %v (want the reader, the signed program it started and that one's child)", frozen, err)
+	}
+	snap, err := Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range Tree(snap, pid) {
+		if !slices.Contains(frozen, p) {
+			t.Fatalf("pid %d (%s) in the reader's tree was left running; frozen %v", p, snap[p].Exe, frozen)
 		}
 	}
 }

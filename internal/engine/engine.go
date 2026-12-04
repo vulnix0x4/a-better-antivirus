@@ -438,8 +438,12 @@ func (e *Engine) DecideInstantOpWhy(pid uint32, path string, op detect.Op) (bool
 		return false, image + " is already being handled (another bait or the event log got there first)"
 	}
 	// Instant freeze only touches programs in a user session: services go
-	// through the event-log path.
-	if !e.Ops.UserSession(pid) {
+	// through the event-log path. Except a "service" that is an unsigned
+	// program in a folder anyone can write to: that's a stealer that
+	// installed a copy of itself as a service (Salat does, from AppData,
+	// and its copy read the wallet baits for 15 s before the event log
+	// froze it). It's judged here like any administrator's program.
+	if !e.Ops.UserSession(pid) && !e.droppedService(cls, image) {
 		done(false)
 		return false, image + " runs in session 0 (system/service)"
 	}
@@ -597,6 +601,18 @@ func (e *Engine) DecideInstantOpWhy(pid uint32, path string, op detect.Op) (bool
 	}
 	done(true)
 	return true, fmt.Sprintf("%s is %s", image, v.Tier)
+}
+
+// droppedService reports whether image, a program running as a service, is
+// one no real service is: outside the folders only administrators can write
+// to and not signed by anyone the system vouches for. (A signature that
+// couldn't be checked in time counts as none: a service there gets no pass
+// for being slow to check.)
+func (e *Engine) droppedService(cls *classify.Classifier, image string) bool {
+	if cls == nil || !cls.UserWritable(image) || e.Ops.IsSelf(image) {
+		return false
+	}
+	return !e.Ops.Verify(image).Valid
 }
 
 // claimDedupe: several bait guards can fire in the same instant (e.g. while
