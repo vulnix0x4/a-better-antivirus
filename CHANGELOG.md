@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**A damaged state file never loses what ABA has to undo**
+
+- When its state file is damaged, ABA reads a backup copy of it (#139). That copy now follows at once everything ABA
+  would have to undo after an incident: the network adapters it turned off, an isolation, the programs it froze or
+  blocked, the baits and audit rules it added. It used to be refreshed every 10 minutes, so a file damaged right
+  after an incident could leave the PC offline with nothing on record to say which adapters to turn back on.
+
 **Firefox isn't frozen the first time you open it**
 
 - On its first start Firefox looks into the other browsers it finds, to offer to import your passwords and

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -373,24 +374,59 @@ func recoverState(why string) {
 }
 
 // backupEvery: how often UpdateState refreshes the backup copy of the state
-// (and whenever the baits change), so a damaged file costs little.
+// (and at once whenever what ABA would have to undo changes: undoKey), so a
+// damaged file costs little.
 const backupEvery = 10 * time.Minute
 
 var lastBackup struct {
 	sync.Mutex
-	at    time.Time
-	baits int
+	at  time.Time
+	key string
 }
 
-func backupState(s *State) {
+func backupState(s *State) { backupStateAt(stateBackup(), s) }
+
+func backupStateAt(path string, s *State) {
+	key := undoKey(s)
 	lastBackup.Lock()
 	defer lastBackup.Unlock()
-	if time.Since(lastBackup.at) < backupEvery && len(s.Baits) == lastBackup.baits {
+	if time.Since(lastBackup.at) < backupEvery && key == lastBackup.key {
 		return
 	}
-	if writeJSONAtomic(stateBackup(), s) == nil {
-		lastBackup.at, lastBackup.baits = time.Now(), len(s.Baits)
+	if writeJSONAtomic(path, s) == nil {
+		lastBackup.at, lastBackup.key = time.Now(), key
 	}
+}
+
+// undoKey sums up what the backup copy must never lag behind: everything ABA
+// needs to take back what it did. The baits and whose they are; an
+// isolation and the network adapters it turned off (only the state knows
+// which, so only it can turn them back on); the programs it froze, is still
+// deciding about, or blocked; the audit rules it added and the audit
+// settings from before. A state file damaged right after an incident then
+// never leaves a PC offline, or a program blocked, with nothing on record to
+// undo it. None of it changes on its own, so this costs no extra writes in
+// between.
+func undoKey(s *State) string {
+	ids := make([]string, 0, len(s.Baits))
+	for id := range s.Baits {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	b, _ := json.Marshal(struct {
+		Baits                 []string
+		BaitOwners            map[string]UserInfo
+		Isolation             *Isolation
+		DisabledAdapters      []string
+		Frozen, Pending       []FrozenProcess
+		Blocked               []BlockedProgram
+		RecorderDirs          []string
+		ClientDirs            []ClientDir
+		AuditOriginal         *uint32
+		RegistryAuditOriginal *uint32
+	}{ids, s.BaitOwners, s.Isolation, s.DisabledAdapters, s.Frozen, s.Pending, s.Blocked,
+		s.RecorderDirs, s.ClientDirs, s.AuditOriginal, s.RegistryAuditOriginal})
+	return string(b)
 }
 
 // UpdateState runs fn on the current state under a machine-wide lock (shared
