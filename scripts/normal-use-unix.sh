@@ -107,12 +107,27 @@ if [ "$OS" = Darwin ]; then
   ok "Full Disk Access granted ahead of the install"
 fi
 HAS_FF=0; has_firefox && HAS_FF=1
+HAS_CHROME=0
+if [ "$OS" = Darwin ]; then [ -d "/Applications/Google Chrome.app" ] && HAS_CHROME=1; else command -v google-chrome >/dev/null && HAS_CHROME=1; fi
+[ $HAS_CHROME = 1 ] && ok "Chrome is here" || warn "no Chrome on this machine (Google makes none for Linux on Arm): its part is skipped"
+if [ "$OS" = Darwin ]; then
+  # Apps installed on these Macs by a script still carry the "downloaded from
+  # the internet" mark: their first start would wait on Gatekeeper's "Are
+  # you sure you want to open it?" for a click nobody can give here. A person
+  # clicks Open once; this does the same.
+  sudo xattr -dr com.apple.quarantine /Applications/Firefox.app "/Applications/Google Chrome.app" 2>/dev/null || true
+else
+  # Ubuntu 24.04 lets only apps with an AppArmor profile make the user
+  # namespaces their sandbox needs; the Firefox on these machines has none,
+  # and exits. A desktop's Firefox package comes with one.
+  sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0 2>/dev/null || true
+fi
 [ $HAS_FF = 1 ] && ok "Firefox is here" || warn "no Firefox on this machine: its first start isn't tested here"
 firefox_dirs | while read -r d; do rm -rf "$d"; done
 firefox_profile && fail "Firefox still has a profile" || ok "Firefox has never been started here (its first start comes with ABA on)"
 # Chrome is used once before ABA arrives, so ABA plants its fake profile in it
 # and Firefox's first start finds a profile to offer an import from.
-start_app chrome https://example.com/
+[ $HAS_CHROME = 1 ] && start_app chrome https://example.com/
 sleep 15
 quit_apps
 
@@ -160,7 +175,7 @@ sudo aba doctor || fail "aba doctor"
 say "Normal use"
 BEFORE_IDS=$(alerts | jq -c '[.[].id]')
 T0=$SECONDS
-start_app chrome https://www.wikipedia.org/ https://github.com/
+[ $HAS_CHROME = 1 ] && start_app chrome https://www.wikipedia.org/ https://github.com/
 [ "$OS" = Darwin ] && start_app safari https://www.apple.com/
 if [ $HAS_FF = 1 ]; then
   start_app firefox https://www.mozilla.org/
@@ -180,7 +195,7 @@ SEEN=$(jq -c '[.[] | select(.tier != "info" or ((.actions // []) | length) > 0)]
 jq -c '.[] | {id, tier, status, title, image: .process.image, reasons: .verdict.reasons, actions: [.actions[]? | {action, ok}]}' <<<"$SEEN"
 check "ABA holds nothing frozen" test "$(state | jq '[.frozen[]?] | length')" = 0
 check "no warning or alert was raised" test "$(jq length <<<"$SEEN")" = 0
-check "Chrome is still running" pgrep -f -i 'google-chrome|Google Chrome'
+[ $HAS_CHROME = 1 ] && check "Chrome is still running" pgrep -f -i 'google-chrome|Google Chrome'
 [ "$OS" = Darwin ] && check "Safari is still running" pgrep -x Safari
 [ $HAS_FF = 1 ] && check "Firefox is still running" pgrep -f -i firefox
 quit_apps
