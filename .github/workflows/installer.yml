@@ -104,6 +104,41 @@ jobs:
           -Sums artifacts/SHA256SUMS.txt
           -Arch ${{ matrix.arch }}
 
+  # Normal use with ABA on, on a throwaway Windows machine: the last release
+  # is installed and this build goes over it (an update), then Chrome, Edge,
+  # Firefox's very first start, File Explorer and git are used the way a
+  # person uses them. Nothing may be frozen or flagged (installer/normal-use.ps1).
+  normal-use:
+    name: Update from the last release, then normal use (amd64)
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer
+          path: artifacts
+      - name: Get the last release's installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo $env:GITHUB_REPOSITORY --pattern ABA-Setup.exe --dir prev
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go build -o medium.exe ./scripts/medium
+      - name: Update, then use the PC normally
+        shell: pwsh
+        run: >
+          ./installer/normal-use.ps1
+          -Setup artifacts/installer/ABA-Setup.exe
+          -Sums artifacts/SHA256SUMS.txt
+          -PrevSetup prev/ABA-Setup.exe
+          -Medium ./medium.exe
+
   # The code-signing steps of a release, with a throwaway certificate in place
   # of the real one (scripts/setup-windows-signing.ps1 -Mode test), so they are
   # proven before a release depends on them: every aba.exe is signed before it

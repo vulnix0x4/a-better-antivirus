@@ -123,6 +123,7 @@ jobs:
   app-linux:
     name: app (linux ${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       matrix:
         include:
@@ -139,8 +140,12 @@ jobs:
           go-version-file: go.mod
       - name: Build
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libgtk-3-dev libwebkit2gtk-4.1-dev >/dev/null
+          # A slow or broken package mirror once hung this step for 22 minutes:
+          # every try has a time limit, and there are three.
+          for try in 1 2 3; do
+            timeout 300 sudo apt-get update -qq -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 && timeout 600 sudo apt-get install -y -qq -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 libgtk-3-dev libwebkit2gtk-4.1-dev >/dev/null && break
+            [ "$try" = 3 ] && exit 1; sleep 15
+          done
           cd cmd/aba-app
           CGO_ENABLED=1 go build -trimpath -tags desktop,production,webkit2_41 -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" -o ../../dist-app/aba-app_linux_${{ matrix.arch }} .
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
