@@ -30,6 +30,24 @@ func TestSelfInfo(t *testing.T) {
 	}
 }
 
+// waitForPing waits until ping.exe is running somewhere under pid. A fixed
+// pause wasn't always enough on a busy GitHub machine: cmd hadn't started
+// ping yet, and the tree had only cmd in it.
+func waitForPing(t *testing.T, pid uint32) {
+	t.Helper()
+	for i := 0; i < 100; i++ {
+		if snap, err := Snapshot(); err == nil {
+			for _, p := range Tree(snap, pid) {
+				if strings.EqualFold(snap[p].Exe, "ping.exe") {
+					return
+				}
+			}
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatal("ping.exe never started under cmd.exe")
+}
+
 func TestSuspendResumeKillTree(t *testing.T) {
 	// parent cmd that spawns a long-running child
 	cmd := exec.Command("cmd.exe", "/c", "ping -n 30 127.0.0.1 >nul")
@@ -38,7 +56,7 @@ func TestSuspendResumeKillTree(t *testing.T) {
 	}
 	defer cmd.Process.Kill()
 	pid := uint32(cmd.Process.Pid)
-	time.Sleep(500 * time.Millisecond)
+	waitForPing(t, pid)
 
 	frozen, err := SuspendTree(pid)
 	if err != nil || len(frozen) < 2 {
@@ -71,7 +89,7 @@ func TestSuspendTreeTakesSignedChildrenAndGrandchildren(t *testing.T) {
 	}
 	defer KillTree(uint32(cmd.Process.Pid))
 	pid := uint32(cmd.Process.Pid)
-	time.Sleep(800 * time.Millisecond)
+	waitForPing(t, pid)
 
 	frozen, err := SuspendTree(pid)
 	defer func() {
