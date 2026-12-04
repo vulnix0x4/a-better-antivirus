@@ -225,6 +225,8 @@ export default {
  "caught.why": "Pourquoi ABA l’a remarqué :",
  "caught.fineForGood": "« Dégeler une fois » le laisse tourner cette fois-ci. « C’est le mien » lui fait confiance désormais.",
  "caught.fineOnce": "Les deux le laissent tourner cette fois-ci. ABA ne lui fait confiance pour rien.",
+ "caught.fineTrustForGood": "« C’est le mien » lui fait confiance dès maintenant : ABA cesse de vous avertir à son sujet.",
+ "caught.fineTrustOnce": "« C’est le mien » ferme cette alerte. ABA ne lui fait confiance pour rien.",
  "caught.seeReport": "Voir le rapport complet",
  "caught.backHome": "Retour à l’accueil",
  "strip.ranFree": "Libre pendant {span}",

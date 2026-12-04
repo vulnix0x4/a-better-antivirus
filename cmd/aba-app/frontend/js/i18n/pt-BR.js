@@ -225,6 +225,8 @@ export default {
  "caught.why": "Por que o ABA percebeu:",
  "caught.fineForGood": "“Descongelar uma vez” deixa rodar só desta vez. “É meu” confia nele daqui em diante.",
  "caught.fineOnce": "Os dois deixam rodar só desta vez. O ABA não confia em nada dele.",
+ "caught.fineTrustForGood": "“É meu” confia nele daqui em diante: o ABA para de avisar sobre ele.",
+ "caught.fineTrustOnce": "“É meu” fecha este alerta. O ABA não confia em nada dele.",
  "caught.seeReport": "Ver o relatório completo",
  "caught.backHome": "Voltar ao Início",
  "strip.ranFree": "Ficou solto por {span}",

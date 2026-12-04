@@ -151,6 +151,12 @@ func (s *server) reload() error {
 	s.clipboardBait(cfg.ClipboardBait)
 	s.minerTrap(cfg.MinerTrap)
 	s.netShield(cfg)
+	if list, err := alerts.List(500); err == nil {
+		if closed := closeTrusted(cfg, st, list); len(closed) > 0 {
+			s.log.Printf("closed %d open alert(s) about programs you've trusted since: %v", len(closed), closed)
+			s.publishSoon()
+		}
+	}
 	s.baitsChanged(st)
 	s.syncRecorder(st)
 	if undo.Sys().Supported() == nil {

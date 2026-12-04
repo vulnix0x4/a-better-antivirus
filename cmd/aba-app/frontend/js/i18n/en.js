@@ -223,6 +223,8 @@ export default {
  "caught.why": "Why ABA noticed:",
  "caught.fineForGood": "“Unfreeze once” lets it run this one time. “It’s mine” trusts it from now on.",
  "caught.fineOnce": "Either one lets it run this once. ABA trusts nothing from it.",
+ "caught.fineTrustForGood": "“It’s mine” trusts it from now on: ABA stops warning you about it.",
+ "caught.fineTrustOnce": "“It’s mine” closes this alert. ABA trusts nothing from it.",
  "caught.seeReport": "See the full report",
  "caught.backHome": "Back to Home",
  "strip.ranFree": "Ran free for {span}",

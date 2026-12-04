@@ -197,7 +197,9 @@ export function createCaught(app) {
     }));
     const canTrust = a.buttons.includes('trust');
     fine.hidden = !canTrust;
-    fine.textContent = !canTrust ? '' : a.trustForGood ? t('caught.fineForGood') : t('caught.fineOnce');
+    // (no "Unfreeze once" when nothing of it is held: then only "It's mine" is named)
+    const both = a.buttons.includes('resume');
+    fine.textContent = !canTrust ? '' : a.trustForGood ? t(both ? 'caught.fineForGood' : 'caught.fineTrustForGood') : t(both ? 'caught.fineOnce' : 'caught.fineTrustOnce');
     fill(more,
       a.buttons.length === 0 ? h('span.c-out', { data: { o: a.outcome } }, t('outcome.' + (OUTCOMES.includes(a.outcome) ? a.outcome : 'answered'))) : null,
       h('button.lnk', { type: 'button', data: { go: 'report' }, on: { click: () => app.go('report', { id: a.id }) } }, t('caught.seeReport'), line('chev')),

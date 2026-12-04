@@ -225,6 +225,8 @@ export default {
  "caught.why": "Warum ABA es bemerkt hat:",
  "caught.fineForGood": "„Einmal auftauen“ lässt es dieses eine Mal laufen. „Gehört mir“ vertraut ihm ab jetzt.",
  "caught.fineOnce": "Beides lässt es dieses eine Mal laufen. ABA vertraut ihm in nichts.",
+ "caught.fineTrustForGood": "„Gehört mir“ vertraut ihm ab jetzt: ABA warnt Sie nicht mehr davor.",
+ "caught.fineTrustOnce": "„Gehört mir“ schließt diese Warnung. ABA vertraut ihm in nichts.",
  "caught.seeReport": "Vollständigen Bericht ansehen",
  "caught.backHome": "Zurück zum Start",
  "strip.ranFree": "{span} lang frei",
