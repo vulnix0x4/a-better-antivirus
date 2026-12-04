@@ -19,8 +19,9 @@
        the other browsers' profiles to offer an import), File Explorer on the
        Desktop and Documents, git cloning a repository; with -Apps also
        Discord's first start (it updates its own files), Telegram, VS Code,
-       Bitwarden, npm and pip installing packages, and robocopy backing up
-       Documents and the Desktop.
+       Bitwarden, npm and pip installing packages. (Not robocopy or xcopy
+       copying Documents: stealers have Windows' copy tools do their reading,
+       so ABA stops those by design, and the person clicks "It's mine".)
     5. No program may ever be frozen, and nothing may be raised beyond a quiet
        "looks legitimate" note.
 
@@ -296,16 +297,12 @@ if ($Apps) {
     if ($py) {
         WaitExit (Open $py @('-m', 'pip', 'install', '--user', '--quiet', '--disable-pip-version-check', 'requests')) 180 'pip install'
     } else { Warn 'no python here' }
-    # A backup of Documents and the Desktop, the way people script one.
-    $bk = 'C:\aba-backup'
-    WaitExit (Open "$env:WINDIR\System32\robocopy.exe" @([Environment]::GetFolderPath('MyDocuments'), "$bk\Documents", '/E', '/R:0', '/W:0', '/NP', '/NFL', '/NDL')) 120 'robocopy backup of Documents'
-    WaitExit (Open "$env:WINDIR\System32\robocopy.exe" @([Environment]::GetFolderPath('Desktop'), "$bk\Desktop", '/E', '/R:0', '/W:0', '/NP', '/NFL', '/NDL')) 120 'robocopy backup of the Desktop'
 }
 
 # Edge reads every Desktop shortcut about a minute after it starts (issue
 # #35), Firefox's import probe and Discord's update run in their first
 # minutes: wait them out, looking for a frozen program all along.
-$watch = $appProcs + @('git', 'explorer', 'node', 'python', 'robocopy', 'Update')
+$watch = $appProcs + @('git', 'explorer', 'node', 'python', 'Update')
 $until = if ($Apps) { 150 } else { 100 }
 $frozenSeen = @{}
 while (((Get-Date) - $t0).TotalSeconds -lt $until) {
