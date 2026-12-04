@@ -13,6 +13,13 @@ const (
 	vivaldiLD  = `C:\Users\bob\AppData\Local\Vivaldi\User Data\Default\Login Data`
 	operaLD    = `C:\Users\bob\AppData\Roaming\Opera Software\Opera Stable\Login Data`
 	yandexLD   = `C:\Users\bob\AppData\Local\Yandex\YandexBrowser\User Data\Default\Ya Passman Data`
+	vivaldiCK  = `C:\Users\bob\AppData\Local\Vivaldi\User Data\Default\Network\Cookies`
+	operaCK    = `C:\Users\bob\AppData\Roaming\Opera Software\Opera Stable\Network\Cookies`
+	yandexCK   = `C:\Users\bob\AppData\Local\Yandex\YandexBrowser\User Data\Default\Network\Cookies`
+	vivaldiWD  = `C:\Users\bob\AppData\Local\Vivaldi\User Data\Default\Web Data`
+	operaWD    = `C:\Users\bob\AppData\Roaming\Opera Software\Opera Stable\Web Data`
+	yandexWD   = `C:\Users\bob\AppData\Local\Yandex\YandexBrowser\User Data\Default\Web Data`
+	firefoxExe = `C:\Program Files\Mozilla Firefox\firefox.exe`
 	braveDecoy = `C:\Users\bob\AppData\Local\BraveSoftware\Brave-Browser\User Data\Local State`
 	braveMM    = `C:\Users\bob\AppData\Local\BraveSoftware\Brave-Browser\User Data\Default\Local Extension Settings\nkbihfbeogaeaoehlefnkodbefgpgknn\000003.log`
 )
@@ -24,7 +31,7 @@ func fakeBrowsers(t *testing.T) (*Engine, *fakeOps) {
 	e, f := setup("balanced")
 	e.cfg.InstantFreeze = true
 	st := stateWithAll()
-	for id, files := range map[string][]string{"vivaldi": {vivaldiLS, vivaldiLD}, "opera": {operaLS, operaLD}, "yandex": {yandexLS, yandexLD},
+	for id, files := range map[string][]string{"vivaldi": {vivaldiLS, vivaldiLD, vivaldiWD, vivaldiCK}, "opera": {operaLS, operaLD, operaWD, operaCK}, "yandex": {yandexLS, yandexLD, yandexWD, yandexCK},
 		"brave": {braveDecoy}, "metamask": {braveMM}} {
 		bs := &config.BaitState{ID: id, Name: id + " profile"}
 		for _, p := range files {
@@ -35,6 +42,8 @@ func fakeBrowsers(t *testing.T) (*Engine, *fakeOps) {
 	e.Configure(e.cfg, st)
 	f.images[4000] = braveExe
 	signed(f, braveExe, "Brave Software Inc")
+	f.images[4100] = firefoxExe
+	signed(f, firefoxExe, "Mozilla Corporation")
 	return e, f
 }
 
@@ -59,13 +68,66 @@ func TestBrowserImportProbeIsNotASweep(t *testing.T) {
 		t.Fatalf("frozen %v, blocked %v", f.suspended, f.blocked)
 	}
 
-	// The same Brave going on to the passwords of three browsers is a sweep,
-	// stopped inside the open of the third.
-	if e.DecideInstant(4000, vivaldiLD) || e.DecideInstant(4000, operaLD) {
+	// The same Brave going on to the cookies of three browsers (what no
+	// import probe opens) is a sweep, stopped inside the open of the third.
+	if e.DecideInstant(4000, vivaldiCK) || e.DecideInstant(4000, operaCK) {
 		t.Fatal("one or two apps' data is no sweep yet")
 	}
-	if !e.DecideInstant(4000, yandexLD) {
-		t.Fatal("a third browser's passwords: a sweep, whatever program it is")
+	if !e.DecideInstant(4000, yandexCK) {
+		t.Fatal("a third browser's cookies: a sweep, whatever program it is")
+	}
+}
+
+// The v0.12.0 check's VM: Firefox, started for the first time, opened the
+// fake Brave, Opera and Vivaldi `Local State`, `Login Data` and `Web Data`
+// (its import wizard counting what there is to bring over) and was frozen
+// as a stealer sweeping three apps' data, its internet cut.
+func TestFirefoxFirstStartImportIsNotASweep(t *testing.T) {
+	e, f := fakeBrowsers(t)
+	for _, p := range []string{vivaldiLS, vivaldiLD, vivaldiWD, operaLS, operaLD, operaWD, yandexLS, yandexLD, yandexWD} {
+		if ok, why := e.DecideInstantWhy(4100, p); ok {
+			t.Fatalf("Firefox opening %s was frozen: %s", p, why)
+		}
+		e.HandleAccess(ev(4100, firefoxExe, p, 1))
+	}
+	for _, a := range f.saved {
+		if a.Tier == config.TierCritical || len(a.Actions) > 0 {
+			t.Fatalf("Firefox's import probe was handled as a stealer: %+v", a)
+		}
+	}
+	if len(f.suspended) != 0 || len(f.blocked) != 0 {
+		t.Fatalf("frozen %v, blocked %v", f.suspended, f.blocked)
+	}
+	// Cookies still count, for Firefox too.
+	if e.DecideInstant(4100, vivaldiCK) || e.DecideInstant(4100, operaCK) {
+		t.Fatal("one or two apps' cookies is no sweep yet")
+	}
+	if !e.DecideInstant(4100, yandexCK) {
+		t.Fatal("a third browser's cookies by Firefox: a sweep")
+	}
+}
+
+// Only a genuine browser's probe: anything else opening three browsers'
+// passwords is a sweep, as is firefox.exe run from somewhere else, or not
+// signed by Mozilla.
+func TestPasswordSweepByAnythingElse(t *testing.T) {
+	e, f := fakeBrowsers(t)
+	code := `C:\Users\bob\AppData\Local\Programs\Microsoft VS Code\Code.exe`
+	f.images[200] = code
+	signed(f, code, "Microsoft Corporation")
+	if e.DecideInstant(200, vivaldiLD) || e.DecideInstant(200, operaLD) || !e.DecideInstant(200, yandexLD) {
+		t.Fatal("three browsers' passwords by a program that isn't a browser: a sweep at the third")
+	}
+	fake := `C:\Users\bob\AppData\Local\Temp\x\firefox.exe`
+	f.images[201] = fake
+	signed(f, fake, "Mozilla Corporation")
+	if !(e.DecideInstant(201, vivaldiLD) || e.DecideInstant(201, operaLD) || e.DecideInstant(201, yandexLD)) {
+		t.Fatal("firefox.exe run from Temp is not the genuine browser")
+	}
+	f.images[202] = firefoxExe
+	signed(f, firefoxExe, "Someone Else Ltd")
+	if !(e.DecideInstant(202, vivaldiLD) || e.DecideInstant(202, operaLD) || e.DecideInstant(202, yandexLD)) {
+		t.Fatal("Firefox's path but not Mozilla's signature is not the genuine browser")
 	}
 }
 

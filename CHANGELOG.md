@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+**Firefox isn't frozen the first time you open it**
+
+- On its first start Firefox looks into the other browsers it finds, to offer to import your passwords and
+  bookmarks: it opens their key file, passwords and form data. With ABA's fake Brave, Opera and Vivaldi profiles
+  there, that looked like a stealer going through three browsers, and Firefox was frozen and cut off from the
+  internet. A genuine browser (signed by its maker, where it installs) reading those files in another browser's
+  fake profile no longer counts toward a sweep; other browsers' first-start import checks are covered the same way.
+- What an import check never opens still counts, whoever reads it: cookies, wallets, tokens and everything outside
+  the browsers. A stealer hiding inside a real browser takes those too, so it's still caught; only the passwords
+  and form data it reads first don't count any more.
+
 ## v0.12.0
 
 **A stealer that blinds Defender or your browser first is caught, and what it changed is put back (Windows)**

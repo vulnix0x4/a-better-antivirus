@@ -17,16 +17,28 @@ import (
 //     folder, the baits that live inside the decoy included (the MetaMask
 //     wallet inside a fake browser). ABA retires the decoy; meanwhile the app
 //     reading and writing its own folder is nothing to report.
-//   - A genuine browser opening another browser's `Local State`. Chromium
-//     browsers do that on their first start, and Brave on every start, to
-//     offer to import from the browsers they find: it says which profiles
-//     there are, nothing more. A newly installed Brave opened the fake
-//     Vivaldi, Opera and Yandex `Local State` files one after another and was
-//     frozen as a stealer sweeping three apps' data.
+//   - A genuine browser looking into another browser's profile to offer an
+//     import. Chromium browsers open `Local State` on their first start, and
+//     Brave on every start: a newly installed Brave opened the fake Vivaldi,
+//     Opera and Yandex `Local State` files one after another and was frozen
+//     as a stealer sweeping three apps' data. Firefox, started for the first
+//     time, goes further: it opens each one's `Local State`, `Login Data` and
+//     `Web Data` (and may open `Bookmarks` and `History`) to see what there
+//     is to bring over, and was frozen the same way (the v0.12.0 check).
 //
-// A stealer running inside a genuine browser still sweeps as soon as it goes
-// for what's worth taking (Login Data, Cookies, Web Data: each app counts as
-// before), and a read of one of those is still the read that completes it.
+// What an import probe never opens still counts as before, whoever reads it:
+// cookies, wallets, tokens, everything outside a browser. A stealer running
+// inside a genuine browser takes those too, so it still sweeps; it's only
+// the passwords and form data it reads first that no longer count. (A read
+// of a browser's own fake profile by that browser isn't a probe: see hostRead
+// and atHome.)
+
+// importFiles are the files of a Chromium profile a browser's import probe
+// opens (lower case): what it says there is to bring over. Never Cookies.
+var importFiles = map[string]bool{
+	"login data": true, "ya passman data": true, "web data": true,
+	"bookmarks": true, "history": true,
+}
 
 // localStateProbe reports whether path is the `Local State` file of a fake
 // browser profile (baitID): the file a browser's import probe opens.
@@ -36,6 +48,29 @@ func localStateProbe(baitID, path string) bool {
 	}
 	s, ok := baits.ByID(baitID)
 	return ok && s.Category == "Browsers" && s.Inside == nil
+}
+
+// probeFile reports whether path (of bait baitID) is a file a browser's
+// import probe opens in another browser's fake profile; own are the
+// browsers the reader could be (a browser in its own fake profile is no
+// probe).
+func probeFile(baitID, path string, own []baits.Spec) bool {
+	if localStateProbe(baitID, path) {
+		return true
+	}
+	if !importFiles[strings.ToLower(filepath.Base(path))] {
+		return false
+	}
+	s, ok := baits.ByID(baitID)
+	if !ok || s.Category != "Browsers" {
+		return false
+	}
+	for _, o := range own {
+		if o.ID == s.ID {
+			return false
+		}
+	}
+	return true
 }
 
 // browserCandidates are the catalog's browsers that image could be: its
@@ -73,7 +108,8 @@ func signedBy(sig provenance.Result, specs []baits.Spec) bool {
 // importProbe reports whether image (signature sig) opening path (of bait
 // baitID) is a genuine browser's import probe (see above).
 func (e *Engine) importProbe(image, baitID, path string, sig provenance.Result) bool {
-	return localStateProbe(baitID, path) && signedBy(sig, e.browserCandidates(image))
+	own := e.browserCandidates(image)
+	return len(own) > 0 && probeFile(baitID, path, own) && signedBy(sig, own)
 }
 
 // homeCandidates are the decoys whose folder path (of baitID) is in and whose genuine app
@@ -112,7 +148,8 @@ func (e *Engine) quietAccess(image string, pid uint32, baitID, path string) (qui
 	if live, err := e.Ops.ImagePath(pid); err == nil && live != "" {
 		image = live
 	}
-	probe := localStateProbe(baitID, path) && len(e.browserCandidates(image)) > 0
+	own := e.browserCandidates(image)
+	probe := len(own) > 0 && probeFile(baitID, path, own)
 	homes := e.homeCandidates(image, baitID, path)
 	if !probe && len(homes) == 0 {
 		return false, ""
