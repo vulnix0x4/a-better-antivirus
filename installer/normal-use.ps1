@@ -152,6 +152,9 @@ Check $chrome "Chrome: $chrome"
 Check $edge "Edge: $edge"
 Check $firefox "Firefox: $firefox"
 Check $git "git: $git"
+# Some runner images come with a Firefox profile made while the image was
+# built: gone, so its first start comes with ABA on.
+Remove-Item -Recurse -Force "$env:APPDATA\Mozilla\Firefox", "$env:LOCALAPPDATA\Mozilla\Firefox" -ErrorAction SilentlyContinue
 Check (-not (Test-Path "$env:APPDATA\Mozilla\Firefox\profiles.ini")) 'Firefox has never been started here (its first start comes with ABA on)'
 
 $extra = @{}
@@ -281,7 +284,12 @@ if ($Apps) {
     $proj = Join-Path $env:USERPROFILE 'source\npm-test'
     New-Item -ItemType Directory -Force $proj | Out-Null
     if (Get-Command npm.cmd -ErrorAction SilentlyContinue) {
-        WaitExit (Open "$env:WINDIR\System32\cmd.exe" @('/d', '/c', "cd /d `"$proj`" && npm init -y >nul && npm install --no-fund --no-audit left-pad")) 180 'npm install'
+        # As a script file: a command line with quotes and && doesn't survive
+        # being handed on to cmd.exe in one piece.
+        $npmCmd = Join-Path $proj 'npm-test.cmd'
+        Set-Content -Path $npmCmd -Encoding ascii -Value "@echo off`r`ncd /d `"$proj`"`r`ncall npm init -y >nul`r`ncall npm install --no-fund --no-audit left-pad > npm.log 2>&1`r`n"
+        WaitExit (Open "$env:WINDIR\System32\cmd.exe" @('/d', '/c', $npmCmd)) 180 'npm install'
+        if (-not (Test-Path (Join-Path $proj 'node_modules\left-pad'))) { Get-Content (Join-Path $proj 'npm.log') -ErrorAction SilentlyContinue | Out-Host }
         Check (Test-Path (Join-Path $proj 'node_modules\left-pad')) 'and the package is there'
     } else { Warn 'no npm here' }
     $py = (Get-Command python.exe -ErrorAction SilentlyContinue).Source
@@ -334,3 +342,6 @@ foreach ($x in $still) { Check (Get-Process $x.p -ErrorAction SilentlyContinue) 
 CloseAll
 Check (Running) 'the service is still running'
 Write-Host "`nAll normal-use checks passed." -ForegroundColor Green
+# (Not the exit code of the last program run here, e.g. taskkill finding
+# nothing left to end.)
+exit 0
