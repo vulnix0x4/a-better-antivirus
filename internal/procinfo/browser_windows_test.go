@@ -85,6 +85,14 @@ func TestBrowserFacts(t *testing.T) {
 	}
 	defer func() { KillTree(uint32(cmd.Process.Pid)); cmd.Wait() }()
 	pid := uint32(cmd.Process.Pid)
+	// Right after CreateProcess returns, Windows can still be setting the
+	// new thread up (not yet in its suspended wait): once in a while, in
+	// CI, the facts were read in that moment. Wait for it to settle.
+	for t0 := time.Now(); time.Since(t0) < 3*time.Second; time.Sleep(20 * time.Millisecond) {
+		if s, _ := CreatedSuspended(pid); s {
+			break
+		}
+	}
 	img, _ := ImagePath(pid)
 	b, err := Browser(pid, img)
 	if err != nil {
