@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABA tested against six real infostealer families | ABA</title>
+<meta name="description" content="ABA run against real samples of six infostealer families on fresh Windows 11 test PCs with real internet: all six were frozen before they sent anything.">
+<meta name="robots" content="max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0c0b">
+<link rel="icon" href="../logo.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon.png" type="image/png" sizes="48x48">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preload" href="../fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../css/site.css?v=7b721feb">
+<link rel="canonical" href="https://abetterantivirus.com/proof/">
+<!-- English only, like the guides. -->
+<link rel="alternate" hreflang="en" href="https://abetterantivirus.com/proof/">
+<link rel="alternate" hreflang="x-default" href="https://abetterantivirus.com/proof/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="A Better Antivirus">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="ABA against six real infostealers">
+<meta property="og:description" content="ABA run against real samples of six infostealer families on fresh Windows 11 test PCs with real internet: all six were frozen before they sent anything.">
+<meta property="og:url" content="https://abetterantivirus.com/proof/">
+<meta property="og:image" content="https://abetterantivirus.com/og.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="The ABA app: a program frozen in a block of ice after it opened a fake Discord login.">
+<meta property="article:published_time" content="2026-12-04">
+<meta property="article:modified_time" content="2026-12-04">
+<meta name="twitter:card" content="summary_large_image">
+<!-- Structured data (schema.org): keep headline = the h1, dateModified = the "Tested" date. -->
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","@id":"https://abetterantivirus.com/proof/#article","headline":"ABA against six real infostealers","description":"ABA run against real samples of six infostealer families on fresh Windows 11 test PCs with real internet: all six were frozen before they sent anything.","url":"https://abetterantivirus.com/proof/","mainEntityOfPage":"https://abetterantivirus.com/proof/","inLanguage":"en","datePublished":"2026-12-04","dateModified":"2026-12-04","image":"https://abetterantivirus.com/og.jpg","author":{"@id":"https://abetterantivirus.com/#project"},"publisher":{"@id":"https://abetterantivirus.com/#project"},"isPartOf":{"@id":"https://abetterantivirus.com/#website"},"about":{"@id":"https://abetterantivirus.com/#app"}},{"@type":"Organization","@id":"https://abetterantivirus.com/#project","name":"A Better Antivirus","url":"https://abetterantivirus.com/","logo":{"@type":"ImageObject","url":"https://abetterantivirus.com/apple-touch-icon.png","width":180,"height":180},"sameAs":["https://github.com/vulnix0x4/a-better-antivirus"]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Better Antivirus","item":"https://abetterantivirus.com/"},{"@type":"ListItem","position":2,"name":"Test results","item":"https://abetterantivirus.com/proof/"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../" aria-label="A Better Antivirus, front page">
+      <img src="../logo.svg" alt="" width="28" height="28">
+      <span>A Better Antivirus</span>
+    </a>
+    <nav class="top-nav" aria-label="Sections">
+      <a href="../#how">How it works</a>
+      <a href="../#demo">Demo</a>
+      <a href="../#faq">FAQ</a>
+      <a href="https://github.com/vulnix0x4/a-better-antivirus">GitHub</a>
+      <a href="https://discord.gg/vulnix">Discord</a>
+    </nav>
+    <a class="btn btn-sm" href="../#download">Download</a>
+  </div>
+</header>
+
+<!-- The proof page: ABA run against real infostealer samples. The results
+     table and the family sections are made by scripts/sitei18n from
+     results.json and reports/ (scripts/sitei18n/proof.go): change the
+     numbers there, never in the blocks below. The rest is written by hand.
+     Rules (owner's): every row says "frozen before it sent anything", never
+     "before it read anything"; samples that did nothing aren't on the page;
+     times are shown as measured on the emulated test PC, never scaled. -->
+<main id="main" class="article proof-page">
+<article class="wrap">
+  <nav aria-label="Breadcrumb">
+    <ol class="crumbs">
+      <li><a href="../">A Better Antivirus</a></li>
+      <li aria-current="page">Test results</li>
+    </ol>
+  </nav>
+  <h1>ABA against six real infostealers</h1>
+  <p class="lede">We ran real samples of six infostealer families on a Windows 11 test PC with ABA installed, each on a fresh copy of the PC, with real internet. Every one of them was frozen before it sent anything.</p>
+  <p class="updated">Tested <time datetime="2026-12-04">4 December 2026</time> with ABA v0.12.0 on Windows 11</p>
+  <!-- PROOF SUMMARY: START. Made by scripts/sitei18n from proof/results.json. Don't edit: change that and run it again. -->
+<ul class="pf-band" aria-label="The results in short">
+  <li><span class="pf-v">6 of 6</span> <span class="pf-s">families frozen before they sent anything</span></li>
+  <li><span class="pf-v">0 bytes</span> <span class="pf-s">sent by any of them after they had data</span></li>
+  <li><span class="pf-v pf-v-word">ABA v0.12.0</span> <span class="pf-s">the released build, default settings</span></li>
+</ul>
+  <!-- PROOF SUMMARY: END -->
+
+  <nav class="toc" aria-labelledby="toc-title">
+    <h2 id="toc-title">On this page</h2>
+    <ol>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#how">How we tested</a></li>
+      <li><a href="#families">Each family, with ABA's report</a></li>
+      <li><a href="#limits">What this doesn't show</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="results">Results</h2>
+  <div class="note pf-emu">
+    <p><strong>Every time on this page was measured on an emulated test PC.</strong> It was Windows 11 x64 running under full CPU emulation on an Apple-silicon Mac (QEMU, no hardware acceleration), which is many times slower than a real PC. On a real PC these steps run faster. The numbers are shown as measured, not adjusted.</p>
+  </div>
+  <!-- PROOF TABLE: START. Made by scripts/sitei18n from proof/results.json. Don't edit: change that and run it again. -->
+<div class="table pf-sum" tabindex="0" role="region" aria-label="Results, one row per family">
+  <table>
+    <thead><tr><th scope="col">Family</th><th scope="col">Result</th><th scope="col">Bait open to frozen <span class="pf-em">(measured on an emulated PC)</span></th><th scope="col">Sent after it had data</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#agent-tesla">Agent Tesla</a></th><td data-label="Result">Frozen before it sent anything</td><td class="pf-t" data-label="Bait open to frozen (measured on an emulated PC)">0.79&nbsp;s</td><td class="pf-t" data-label="Sent after it had data">0 bytes</td></tr>
+      <tr><th scope="row"><a href="#arechclient2">Arechclient2</a></th><td data-label="Result">Frozen before it sent anything</td><td class="pf-t" data-label="Bait open to frozen (measured on an emulated PC)">0.83&nbsp;s</td><td class="pf-t" data-label="Sent after it had data">0 bytes</td></tr>
+      <tr><th scope="row"><a href="#masslogger">MassLogger</a></th><td data-label="Result">Frozen before it sent anything</td><td class="pf-t" data-label="Bait open to frozen (measured on an emulated PC)">1.64&nbsp;s</td><td class="pf-t" data-label="Sent after it had data">0 bytes</td></tr>
+      <tr><th scope="row"><a href="#phemedrone">Phemedrone</a></th><td data-label="Result">Frozen before it sent anything</td><td class="pf-t" data-label="Bait open to frozen (measured on an emulated PC)">0.73&nbsp;s</td><td class="pf-t" data-label="Sent after it had data">0 bytes</td></tr>
+      <tr><th scope="row"><a href="#remus">Remus</a></th><td data-label="Result">Frozen before it sent anything</td><td class="pf-t" data-label="Bait open to frozen (measured on an emulated PC)">1.00&nbsp;s</td><td class="pf-t" data-label="Sent after it had data">0 bytes</td></tr>
+      <tr><th scope="row"><a href="#salat">Salat</a></th><td data-label="Result">Frozen before it sent anything</td><td class="pf-t" data-label="Bait open to frozen (measured on an emulated PC)">1.03&nbsp;s <span class="pf-em">(second process: alert 9.2&nbsp;s, frozen 15.6&nbsp;s)</span></td><td class="pf-t" data-label="Sent after it had data">0 bytes</td></tr>
+    </tbody>
+  </table>
+</div>
+  <!-- PROOF TABLE: END -->
+  <p>“Bait open to frozen” is ABA's own measure, the time its app shows: from the moment the program opened one of ABA's fake files until it was frozen. “Sent after it had data” counts what the program sent once it had read anything, a bait or one of the test PC's real-looking files.</p>
+
+  <h2 id="how">How we tested</h2>
+  <ul>
+    <li><strong>The released build, as it ships.</strong> ABA v0.12.0, installed with its real Setup (<code>ABA-Setup.exe</code>, SHA-256 <code class="pf-hash">710e8887374acc98266d1e0852ce0f6142552b8f2124d22c71c3a342a1ed7a26</code>), default settings, instant freeze on. Nothing was changed for the test.</li>
+    <li><strong>A fresh PC for every run.</strong> Each sample got a new copy of the same Windows 11 Pro 24H2 x64 test PC, thrown away afterwards. One sample per family, one run each.</li>
+    <li><strong>An emulated PC.</strong> The test PC ran under full CPU emulation (QEMU) on an Apple-silicon Mac, with no hardware acceleration. That is many times slower than a real PC, and every time on this page was measured there.</li>
+    <li><strong>Microsoft Defender was off.</strong> Otherwise it removes known samples before they run, and there is nothing left to test. Keep yours on: ABA works next to it, not instead of it.</li>
+    <li><strong>Fake data only.</strong> The test PC's browsers, Discord, Telegram, FileZilla and wallets held made-up data, signed in to no real account. Where a family “read the test PC's Chrome data”, that data was fake too.</li>
+    <li><strong>An administrator account, with prompts approved automatically.</strong> The test user was a Windows administrator, with the permission prompt (UAC) set to approve without asking: the worst case. That is why Salat got administrator rights without anyone clicking yes.</li>
+    <li><strong>Real internet, through a VPN.</strong> The samples could reach their servers, so they really ran. The test PC's traffic went out through a VPN, cut off from the home network by a packet filter outside the PC and by Windows Firewall inside it. Both were checked before every run.</li>
+    <li><strong>Only samples that really ran.</strong> Each sample was started from the Downloads folder. A sample counts when it ran and went for data.</li>
+    <li><strong>Two records of what left the PC.</strong> ABA's own network record, and a capture of everything the test PC sent, taken outside it.</li>
+  </ul>
+
+  <h2 id="families">Each family, with ABA's report</h2>
+  <p>Each section says what the sample did, what it read before the freeze, and links the sample's page on MalwareBazaar by its SHA-256 (the file itself is not here). Open “Evidence” for the app after the catch and ABA's own report.</p>
+  <!-- PROOF FAMILIES: START. Made by scripts/sitei18n from proof/results.json and proof/reports/. Don't edit: change those and run it again. -->
+<section class="pf-row" id="agent-tesla" aria-labelledby="agent-tesla-h">
+  <div class="pf-head">
+    <h3 id="agent-tesla-h">Agent Tesla</h3>
+    <span class="pf-badge">Frozen before it sent anything</span>
+  </div>
+  <div class="pf-stats">
+    <div class="pf-stat"><span class="pf-k">Bait open to frozen</span> <span class="pf-v">0.79&nbsp;s</span> <span class="pf-s">ABA's own measure, on an emulated PC. The freeze was logged done 1.4&nbsp;s after the bait open.</span></div>
+    <div class="pf-stat"><span class="pf-k">Sent after it had data</span> <span class="pf-v">0 bytes</span> <span class="pf-s">ABA's network record and a capture taken outside the test PC.</span></div>
+    <div class="pf-stat"><span class="pf-k">Caught by</span> <span class="pf-v pf-v-word">instant freeze</span> <span class="pf-s">ABA v0.12.0, default settings.</span></div>
+  </div>
+  <p>Ran from the Downloads folder as <code>Invoice.exe</code>, as a normal user. It asked ip-api.com where the PC was (80 bytes), then went for saved browser passwords. The first file it opened was ABA's Opera profile bait, and it was frozen there. Its way of sending (this family uses email, FTP or Telegram) was never used.</p>
+  <ul class="pf-facts">
+    <li><strong>What it read before the freeze:</strong> Nothing real. The first file it opened was ABA's Opera profile bait.</li>
+    <li><strong>Sample:</strong> <a href="https://bazaar.abuse.ch/sample/210fb148c9352883600ce03037db5bb1a5616d07d6baea29452fb2a3a3e906d7/">its page on MalwareBazaar</a>, SHA-256 <code class="pf-hash">210fb148c9352883600ce03037db5bb1a5616d07d6baea29452fb2a3a3e906d7</code></li>
+    <li><strong>Tested:</strong> ABA v0.12.0, Windows 11 Pro 24H2 x64 (emulated), <time datetime="2026-12-04">4 December 2026</time></li>
+  </ul>
+  <details class="pf-evidence">
+    <summary>Evidence: the app after the catch, and ABA's own report</summary>
+    <figure>
+      <img src="media/agent-tesla.webp" width="1200" height="705" loading="lazy" decoding="async" alt="The ABA app after the catch: “Frozen. Invoice.exe opened your Opera profile bait. ABA froze it 0.79 s later and cut its internet.” Its timeline: sent 80 bytes to ip-api.com at −0.45 s, opened the Opera profile bait at 0, frozen at +1.4 s.">
+      <figcaption>The ABA app on the test PC after the catch (cropped to the app's window).</figcaption>
+    </figure>
+    <h4>ABA's report</h4>
+    <p class="pf-rep-note">As ABA wrote it, lightly trimmed: the advice, the commands and the text found in its memory are left out. “Your” and “real” are ABA's words: on the test PC these were the real apps' folders, holding fake data. Times are the test PC's clock (UTC). <a href="reports/agent-tesla.txt">Plain text</a></p>
+    <pre class="pf-report" tabindex="0" aria-label="ABA's report"><code>ABA's alert
+-----------
+ CRITICAL  Possible stealer: Invoice.exe opened your bait
+Fri Dec 4 2026, 06:12:45  ·  alert 5d16
+Caught the moment it opened the bait (instant freeze). unsigned program
+running from a user-writable folder (C:\Users\labuser\Downloads): typical of
+stealers
+
+Baits touched
+  06:12:44.514 read Opera browser profile
+    C:\Users\labuser\AppData\Roaming\Opera Software\Opera Stable\Default\Login Data
+
+Did it take your real data?
+  No sign it read anything real. ABA was watching your Brave, your Chrome,
+  your Discord token store, your Edge, your FileZilla saved servers and 2 more
+  places your secrets are kept (since 06:10) the whole time it ran, and saw it
+  open none of them.
+
+Reader
+  Process         Invoice.exe (pid 4944)
+  Path            C:\Users\labuser\Downloads\Invoice.exe
+  Signature       unsigned
+  SHA-256         210fb148c9352883600ce03037db5bb1a5616d07d6baea29452fb2a3a3e906d7
+
+Network at detection
+  tcp  → 208.95.112.1:80
+
+Response
+  ✓ Freeze the process (and its children) so it can't upload
+    1 process(es) frozen the moment it opened the bait
+  ✓ Block that program's internet access
+    C:\Users\labuser\Downloads\Invoice.exe
+  788 ms after it opened the bait
+
+ABA's report (aba autopsy), trimmed
+-----------------------------------
+Answer
+  No sign it read anything real. ABA was watching your Brave, your Chrome,
+  your Discord token store, your Edge, your FileZilla saved servers and 2 more
+  places your secrets are kept (since 06:10) the whole time it ran, and saw it
+  open none of them.
+  That's what ABA saw, not proof: ABA sees a file being opened through
+  Windows' own file auditing. A program that reads the disk underneath the
+  file system, reads a shadow copy, or has your browser hand it the data
+  (through its debugging port, or code injected into it) doesn't show up as
+  opening the file, and connections it had already closed aren't known.
+  While it ran, it sent about 80 bytes to ip-api.com (208.95.112.1:80) at
+  06:12:44.
+
+What it sent over the network
+  06:12:44 ip-api.com (208.95.112.1:80) about 80 bytes, 1 connection pid 4944
+
+What ABA did
+  Caught on Fri Dec 4 2026 at 06:12:45, the moment it opened the bait (stopped
+  788 ms after).
+  Done: Froze it
+  Done: Cut its internet</code></pre>
+  </details>
+</section>
+<section class="pf-row" id="arechclient2" aria-labelledby="arechclient2-h">
+  <div class="pf-head">
+    <h3 id="arechclient2-h">Arechclient2 <span class="pf-aka">(SectopRAT)</span></h3>
+    <span class="pf-badge">Frozen before it sent anything</span>
+  </div>
+  <div class="pf-stats">
+    <div class="pf-stat"><span class="pf-k">Bait open to frozen</span> <span class="pf-v">0.83&nbsp;s</span> <span class="pf-s">ABA's own measure, on an emulated PC. The freeze was logged done 1.4&nbsp;s after the bait open.</span></div>
+    <div class="pf-stat"><span class="pf-k">Sent after it had data</span> <span class="pf-v">0 bytes</span> <span class="pf-s">ABA's network record and a capture taken outside the test PC.</span></div>
+    <div class="pf-stat"><span class="pf-k">Caught by</span> <span class="pf-v pf-v-word">instant freeze</span> <span class="pf-s">ABA v0.12.0, default settings.</span></div>
+  </div>
+  <p>Ran from the Downloads folder as <code>Setup.exe</code>, as a normal user. It found its server's address through a public blockchain node (bsc-dataseed1.binance.org) and checked in (about 0.9 KB). Then it started a hidden Chrome, ran its own code inside it to get Chrome's key, read the Chrome profile, and opened ABA's extra Chrome profile bait. It was frozen there.</p>
+  <ul class="pf-facts">
+    <li><strong>What it read before the freeze:</strong> The test PC's Chrome data: Local State (the key), Login Data, Web Data and Cookies, from 4.1 s before the bait. Fake data, no real accounts.</li>
+    <li><strong>Sample:</strong> <a href="https://bazaar.abuse.ch/sample/c972fb2d70c69e331de9634e5ce5d39aa07541851b536ecd8867285d6cc0e10a/">its page on MalwareBazaar</a>, SHA-256 <code class="pf-hash">c972fb2d70c69e331de9634e5ce5d39aa07541851b536ecd8867285d6cc0e10a</code></li>
+    <li><strong>Tested:</strong> ABA v0.12.0, Windows 11 Pro 24H2 x64 (emulated), <time datetime="2026-12-04">4 December 2026</time></li>
+  </ul>
+  <details class="pf-evidence">
+    <summary>Evidence: the app after the catch, and ABA's own report</summary>
+    <figure>
+      <img src="media/arechclient2.webp" width="1200" height="705" loading="lazy" decoding="async" alt="The ABA app after the catch: “Frozen. Setup.exe opened your Chrome passwords bait. ABA froze it 0.83 s later and cut its internet.” Its timeline: read the Chrome key at −4.1 s, opened the Chrome passwords bait at 0, frozen at +1.4 s.">
+      <figcaption>The ABA app on the test PC after the catch (cropped to the app's window).</figcaption>
+    </figure>
+    <h4>ABA's report</h4>
+    <p class="pf-rep-note">As ABA wrote it, lightly trimmed: the advice, the commands and the text found in its memory are left out. “Your” and “real” are ABA's words: on the test PC these were the real apps' folders, holding fake data. Times are the test PC's clock (UTC). <a href="reports/arechclient2.txt">Plain text</a></p>
+    <pre class="pf-report" tabindex="0" aria-label="ABA's report"><code>ABA's alert
+-----------
+ CRITICAL  Possible stealer: Setup.exe opened your bait
+Fri Dec 4 2026, 08:55:23  ·  alert 9a50
+Caught the moment it opened the bait (instant freeze). unsigned program
+running from a user-writable folder (C:\Users\labuser\Downloads): typical of
+stealers
+
+Baits touched
+  08:55:22.938 read extra profile inside your Chrome
+    C:\Users\labuser\AppData\Local\Google\Chrome\User Data\Profile 24\Login Data
+
+Did it take your real data?
+  It opened your Chrome, but it was frozen before it sent anything: nothing
+  left this PC. End it; you don't need to change anything.
+
+Reader
+  Process         Setup.exe (pid 1656)
+  Path            C:\Users\labuser\Downloads\Setup.exe
+  Signature       unsigned
+  SHA-256         c972fb2d70c69e331de9634e5ce5d39aa07541851b536ecd8867285d6cc0e10a
+
+Network at detection
+  tcp  → 2.25.147.152:443
+
+Response
+  ✓ Freeze the process (and its children) so it can't upload
+    1 process(es) frozen the moment it opened the bait
+  ✓ Block that program's internet access
+    C:\Users\labuser\Downloads\Setup.exe
+  832 ms after it opened the bait
+
+ABA's report (aba autopsy), trimmed
+-----------------------------------
+Answer
+  It opened your Chrome, but it was frozen before it sent anything: nothing
+  left this PC. End it; you don't need to change anything.
+  Your Chrome: Local State, Login Data, Web Data, Cookies at 08:55:18, 4.1 s
+  before it opened the bait (the flight recorder saw it open it).
+  Before it opened anything of yours, it connected to 2.24.128.29:443 at
+  08:49:29; it sent about 823 bytes to bsc-dataseed1.binance.org
+  (34.232.28.181:443) at 08:54:18; it sent about 117 bytes to 2.25.147.152:443
+  at 08:55:07. That was before it had your data.
+  From the moment it opened your data until it was frozen, neither it nor
+  anything it started sent anything over the network: ABA's network record was
+  running the whole time and missed nothing.
+  It's frozen and cut off from the network now, so nothing more can leave. End
+  it (aba kill 20261204-085523-9a50) and delete anything it left behind;
+  there's nothing else to do.
+  (ABA sees what this program and the programs it started send; not data it
+  may have handed to another program.)
+
+What it sent over the network
+  08:49:29 2.24.128.29 6 connections pid 1656 - before it opened anything of
+  yours
+  08:54:18 bsc-dataseed1.binance.org (34.232.28.181:443) about 823 bytes, 1
+  connection pid 1656 - before it opened anything of yours
+  08:55:07 2.25.147.152 about 117 bytes, 1 connection pid 1656 - before it
+  opened anything of yours
+  Nothing left this PC once it could have had your data: ABA's network record
+  ran the whole time and saw no send by it or anything it started.
+
+Real data it opened
+  08:55:18 your Chrome C:\Users\labuser\AppData\Local\Google\Chrome\User
+  Data\Local State (4.1 s before it opened the bait) pid 1656, 19 times - the
+  flight recorder saw it open it
+  08:55:22 your Chrome C:\Users\labuser\AppData\Local\Google\Chrome\User
+  Data\Default\Login Data (763 ms before it opened the bait) pid 1656, 3 times
+  - the flight recorder saw it open it
+  08:55:22 your Chrome C:\Users\labuser\AppData\Local\Google\Chrome\User
+  Data\Default\Web Data (568 ms before it opened the bait) pid 1656, 6 times -
+  the flight recorder saw it open it
+  08:55:22 your Chrome C:\Users\labuser\AppData\Local\Google\Chrome\User
+  Data\Default\Network\Cookies (256 ms before it opened the bait) pid 1656 -
+  the flight recorder saw it open it
+
+What ABA did
+  Caught on Fri Dec 4 2026 at 08:55:23, the moment it opened the bait (stopped
+  832 ms after).
+  Done: Froze it
+  Done: Cut its internet</code></pre>
+  </details>
+</section>
+<section class="pf-row" id="masslogger" aria-labelledby="masslogger-h">
+  <div class="pf-head">
+    <h3 id="masslogger-h">MassLogger</h3>
+    <span class="pf-badge">Frozen before it sent anything</span>
+  </div>
+  <div class="pf-stats">
+    <div class="pf-stat"><span class="pf-k">Bait open to frozen</span> <span class="pf-v">1.64&nbsp;s</span> <span class="pf-s">ABA's own measure, on an emulated PC. The freeze was logged done 2.4&nbsp;s after the bait open.</span></div>
+    <div class="pf-stat"><span class="pf-k">Sent after it had data</span> <span class="pf-v">0 bytes</span> <span class="pf-s">ABA's network record and a capture taken outside the test PC.</span></div>
+    <div class="pf-stat"><span class="pf-k">Caught by</span> <span class="pf-v pf-v-word">instant freeze</span> <span class="pf-s">ABA v0.12.0, default settings.</span></div>
+  </div>
+  <p>Ran from the Downloads folder as <code>email.exe</code>, as a normal user. After 40 s it started itself again and looked up the PC's public address (checkip.dyndns.org) and location (reallyfreegeoip.org), under 0.7 KB together. Then it read Chrome's and Edge's saved passwords and opened ABA's Brave profile bait. It was frozen there. Its way of sending (this family uses email, FTP or Telegram) was never used.</p>
+  <ul class="pf-facts">
+    <li><strong>What it read before the freeze:</strong> The test PC's saved passwords in Chrome and Edge (Login Data, and Edge's Local State), from 0.34 s before the bait. Fake data, no real accounts.</li>
+    <li><strong>Sample:</strong> <a href="https://bazaar.abuse.ch/sample/234c952fb4dbb6f86ad0986da9a9891de89c386da7108902f264817338f83a19/">its page on MalwareBazaar</a>, SHA-256 <code class="pf-hash">234c952fb4dbb6f86ad0986da9a9891de89c386da7108902f264817338f83a19</code></li>
+    <li><strong>Tested:</strong> ABA v0.12.0, Windows 11 Pro 24H2 x64 (emulated), <time datetime="2026-12-04">4 December 2026</time></li>
+  </ul>
+  <details class="pf-evidence">
+    <summary>Evidence: the app after the catch, and ABA's own report</summary>
+    <figure>
+      <img src="media/masslogger.webp" width="1200" height="705" loading="lazy" decoding="async" alt="The ABA app after the catch: “Frozen. email.exe opened your Brave profile bait. ABA froze it 1.6 s later and cut its internet.” Its timeline: read Chrome saved passwords at −0.34 s, Edge saved passwords at −0.17 s, opened the Brave profile bait at 0, frozen at +2.4 s.">
+      <figcaption>The ABA app on the test PC after the catch (cropped to the app's window).</figcaption>
+    </figure>
+    <h4>ABA's report</h4>
+    <p class="pf-rep-note">As ABA wrote it, lightly trimmed: the advice, the commands and the text found in its memory are left out. “Your” and “real” are ABA's words: on the test PC these were the real apps' folders, holding fake data. Times are the test PC's clock (UTC). <a href="reports/masslogger.txt">Plain text</a></p>
+    <pre class="pf-report" tabindex="0" aria-label="ABA's report"><code>ABA's alert
+-----------
+ CRITICAL  Possible stealer: email.exe opened your bait
+Fri Dec 4 2026, 08:12:56  ·  alert 8a2f
+Caught the moment it opened the bait (instant freeze). unsigned program
+running from a user-writable folder (C:\Users\labuser\Downloads): typical of
+stealers
+
+Baits touched
+  08:12:55.075 read Brave browser profile
+    C:\Users\labuser\AppData\Local\BraveSoftware\Brave-Browser\User Data\Default\Login Data
+
+Did it take your real data?
+  It opened your Chrome and your Edge, but it was frozen before it sent
+  anything: nothing left this PC. End it; you don't need to change anything.
+
+Reader
+  Process    email.exe (pid 3860)
+  Path       C:\Users\labuser\Downloads\email.exe
+  Signature  unsigned
+  SHA-256    234c952fb4dbb6f86ad0986da9a9891de89c386da7108902f264817338f83a19
+
+Network at detection
+  tcp  → 193.122.6.168:80
+
+Response
+  ✓ Freeze the process (and its children) so it can't upload
+    1 process(es) frozen the moment it opened the bait
+  ✓ Block that program's internet access
+    C:\Users\labuser\Downloads\email.exe
+  1636 ms after it opened the bait
+
+ABA's report (aba autopsy), trimmed
+-----------------------------------
+Answer
+  It opened your Chrome and your Edge, but it was frozen before it sent
+  anything: nothing left this PC. End it; you don't need to change anything.
+  Your Chrome: Login Data at 08:12:54, 339 ms before it opened the bait (the
+  flight recorder saw it open it).
+  Your Edge: Login Data, Local State at 08:12:54, 165 ms before it opened the
+  bait (the flight recorder saw it open it).
+  Before it opened anything of yours, it sent about 278 bytes to
+  checkip.dyndns.org (193.122.6.168:80) at 08:12:48; it sent about 376 bytes
+  to reallyfreegeoip.org (104.21.67.152:443) at 08:12:53. That was before it
+  had your data.
+  From the moment it opened your data until it was frozen, neither it nor
+  anything it started sent anything over the network: ABA's network record was
+  running the whole time and missed nothing.
+  It's frozen and cut off from the network now, so nothing more can leave. End
+  it (aba kill 20261204-081256-8a2f) and delete anything it left behind;
+  there's nothing else to do.
+  (ABA sees what this program and the programs it started send; not data it
+  may have handed to another program.)
+
+What it sent over the network
+  08:12:48 checkip.dyndns.org (193.122.6.168:80) about 278 bytes, 1 connection
+  pid 3860 - before it opened anything of yours
+  08:12:53 reallyfreegeoip.org (104.21.67.152:443) about 376 bytes, 1
+  connection pid 3860 - before it opened anything of yours
+  Nothing left this PC once it could have had your data: ABA's network record
+  ran the whole time and saw no send by it or anything it started.
+
+Real data it opened
+  08:12:54 your Chrome C:\Users\labuser\AppData\Local\Google\Chrome\User
+  Data\Default\Login Data (339 ms before it opened the bait) pid 3860 - the
+  flight recorder saw it open it
+  08:12:54 your Edge C:\Users\labuser\AppData\Local\Microsoft\Edge\User
+  Data\Default\Login Data (165 ms before it opened the bait) pid 3860 - the
+  flight recorder saw it open it
+  08:12:54 your Edge C:\Users\labuser\AppData\Local\Microsoft\Edge\User
+  Data\Local State (93 ms before it opened the bait) pid 3860 - the flight
+  recorder saw it open it
+
+What ABA did
+  Caught on Fri Dec 4 2026 at 08:12:56, the moment it opened the bait (stopped
+  1636 ms after).
+  Done: Froze it
+  Done: Cut its internet</code></pre>
+  </details>
+</section>
+<section class="pf-row" id="phemedrone" aria-labelledby="phemedrone-h">
+  <div class="pf-head">
+    <h3 id="phemedrone-h">Phemedrone</h3>
+    <span class="pf-badge">Frozen before it sent anything</span>
+  </div>
+  <div class="pf-stats">
+    <div class="pf-stat"><span class="pf-k">Bait open to frozen</span> <span class="pf-v">0.73&nbsp;s</span> <span class="pf-s">ABA's own measure, on an emulated PC. The freeze was logged done 1.3&nbsp;s after the bait open.</span></div>
+    <div class="pf-stat"><span class="pf-k">Sent after it had data</span> <span class="pf-v">0 bytes</span> <span class="pf-s">ABA's network record and a capture taken outside the test PC.</span></div>
+    <div class="pf-stat"><span class="pf-k">Caught by</span> <span class="pf-v pf-v-word">instant freeze</span> <span class="pf-s">ABA v0.12.0, default settings.</span></div>
+  </div>
+  <p>Ran from the Downloads folder as <code>Setup.exe</code>, as a normal user. It listed the PC's Wi-Fi networks (<code>netsh wlan show profiles</code>), opened the Discord token store, the Telegram Desktop session and FileZilla's saved servers, then ABA's password list on the Desktop. It was frozen there. It made no network connection at all: this family sends everything in one upload at the end, which never came.</p>
+  <ul class="pf-facts">
+    <li><strong>What it read before the freeze:</strong> The list of Wi-Fi networks, the Discord token store, the Telegram Desktop session and FileZilla's saved servers. Fake data in the real places.</li>
+    <li><strong>Sample:</strong> <a href="https://bazaar.abuse.ch/sample/de04fead48952f3f622a1266fcbf3992991976c3b11ef606a9a0a77f1c5502db/">its page on MalwareBazaar</a>, SHA-256 <code class="pf-hash">de04fead48952f3f622a1266fcbf3992991976c3b11ef606a9a0a77f1c5502db</code></li>
+    <li><strong>Tested:</strong> ABA v0.12.0, Windows 11 Pro 24H2 x64 (emulated), <time datetime="2026-12-04">4 December 2026</time></li>
+  </ul>
+  <details class="pf-evidence">
+    <summary>Evidence: the app after the catch, and ABA's own report</summary>
+    <figure>
+      <img src="media/phemedrone.webp" width="1200" height="705" loading="lazy" decoding="async" alt="The ABA app after the catch: “Frozen. Setup.exe opened your Password list bait. ABA froze it 0.73 s later and cut its internet.” Its timeline: read the Discord token store at −2.4 s, the Telegram Desktop session at −0.19 s, opened the password list bait at 0, frozen at +1.3 s.">
+      <figcaption>The ABA app on the test PC after the catch (cropped to the app's window).</figcaption>
+    </figure>
+    <h4>ABA's report</h4>
+    <p class="pf-rep-note">As ABA wrote it, lightly trimmed: the advice, the commands and the text found in its memory are left out. “Your” and “real” are ABA's words: on the test PC these were the real apps' folders, holding fake data. Times are the test PC's clock (UTC). <a href="reports/phemedrone.txt">Plain text</a></p>
+    <pre class="pf-report" tabindex="0" aria-label="ABA's report"><code>ABA's alert
+-----------
+ CRITICAL  Possible stealer: Setup.exe opened your bait
+Fri Dec 4 2026, 06:47:46  ·  alert 0848
+Caught the moment it opened the bait (instant freeze). unsigned program
+running from a user-writable folder (C:\Users\labuser\Downloads): typical of
+stealers
+
+Baits touched
+  06:47:45.844 read password list on the Desktop
+    C:\Users\labuser\Desktop\accounts and passwords.txt
+
+Did it take your real data?
+  It opened your Discord token store, your Telegram Desktop session and your
+  FileZilla saved servers, but it was frozen before it sent anything: nothing
+  left this PC. End it; you don't need to change anything.
+
+Reader
+  Process         Setup.exe (pid 4472)
+  Path            C:\Users\labuser\Downloads\Setup.exe
+  Signature       unsigned
+  SHA-256         de04fead48952f3f622a1266fcbf3992991976c3b11ef606a9a0a77f1c5502db
+
+Response
+  ✓ Freeze the process (and its children) so it can't upload
+    1 process(es) frozen the moment it opened the bait
+  ✓ Block that program's internet access
+    C:\Users\labuser\Downloads\Setup.exe
+  732 ms after it opened the bait
+
+ABA's report (aba autopsy), trimmed
+-----------------------------------
+Answer
+  It opened your Discord token store, your Telegram Desktop session and your
+  FileZilla saved servers, but it was frozen before it sent anything: nothing
+  left this PC. End it; you don't need to change anything.
+  Your Discord token store: 000005.ldb, CURRENT at 06:47:43, 2.4 s before it
+  opened the bait (the flight recorder saw it open it).
+  Your Telegram Desktop session: D877F783D5D3EF8Cs, key_datas, maps at
+  06:47:45, 191 ms before it opened the bait (the flight recorder saw it open
+  it).
+  Your FileZilla saved servers: recentservers.xml at 06:47:45, 82 ms before it
+  opened the bait (the flight recorder saw it open it).
+  From the moment it started until it was frozen, neither it nor anything it
+  started sent anything over the network: ABA's network record was running the
+  whole time and missed nothing.
+  It's frozen and cut off from the network now, so nothing more can leave. End
+  it (aba kill 20261204-064746-0848) and delete anything it left behind;
+  there's nothing else to do.
+  (ABA sees what this program and the programs it started send; not data it
+  may have handed to another program.)
+
+What it sent over the network
+  Nothing left this PC once it could have had your data: ABA's network record
+  ran the whole time and saw no send by it or anything it started.
+
+Real data it opened
+  06:47:43 your Discord token store
+  C:\Users\labuser\AppData\Roaming\discord\Local Storage\leveldb\000005.ldb
+  (2.4 s before it opened the bait) pid 4472 - the flight recorder saw it open
+  it
+  06:47:43 your Discord token store
+  C:\Users\labuser\AppData\Roaming\discord\Local Storage\leveldb\CURRENT (2.4
+  s before it opened the bait) pid 4472 - the flight recorder saw it open it
+  06:47:45 your Telegram Desktop session
+  C:\Users\labuser\AppData\Roaming\Telegram Desktop\tdata\D877F783D5D3EF8Cs
+  (191 ms before it opened the bait) pid 4472 - the flight recorder saw it
+  open it
+  06:47:45 your Telegram Desktop session
+  C:\Users\labuser\AppData\Roaming\Telegram Desktop\tdata\key_datas (184 ms
+  before it opened the bait) pid 4472 - the flight recorder saw it open it
+  06:47:45 your Telegram Desktop session
+  C:\Users\labuser\AppData\Roaming\Telegram
+  Desktop\tdata\D877F783D5D3EF8C\maps (165 ms before it opened the bait) pid
+  4472 - the flight recorder saw it open it
+  06:47:45 your FileZilla saved servers
+  C:\Users\labuser\AppData\Roaming\FileZilla\recentservers.xml (82 ms before
+  it opened the bait) pid 4472, 2 times - the flight recorder saw it open it
+
+What ABA did
+  Caught on Fri Dec 4 2026 at 06:47:46, the moment it opened the bait (stopped
+  732 ms after).
+  Done: Froze it
+  Done: Cut its internet</code></pre>
+  </details>
+</section>
+<section class="pf-row" id="remus" aria-labelledby="remus-h">
+  <div class="pf-head">
+    <h3 id="remus-h">Remus</h3>
+    <span class="pf-badge">Frozen before it sent anything</span>
+  </div>
+  <div class="pf-stats">
+    <div class="pf-stat"><span class="pf-k">Bait open to frozen</span> <span class="pf-v">1.00&nbsp;s</span> <span class="pf-s">ABA's own measure, on an emulated PC. The freeze was logged done 1.6&nbsp;s after the bait open.</span></div>
+    <div class="pf-stat"><span class="pf-k">Sent after it had data</span> <span class="pf-v">0 bytes</span> <span class="pf-s">ABA's network record and a capture taken outside the test PC.</span></div>
+    <div class="pf-stat"><span class="pf-k">Caught by</span> <span class="pf-v pf-v-word">instant freeze</span> <span class="pf-s">ABA v0.12.0, default settings.</span></div>
+  </div>
+  <p>Ran from the Downloads folder as <code>Setup.exe</code>, as a normal user. After about 23 s it checked in with its server (s0ap.wiki, about 2.8 KB), then opened ABA's Atomic wallet bait first. It was frozen there.</p>
+  <ul class="pf-facts">
+    <li><strong>What it read before the freeze:</strong> Nothing real. The first file it opened was ABA's Atomic wallet bait.</li>
+    <li><strong>Sample:</strong> <a href="https://bazaar.abuse.ch/sample/ad247b3100f76bb0151c215ad5126d0983a6279c45713600004e921281d708fa/">its page on MalwareBazaar</a>, SHA-256 <code class="pf-hash">ad247b3100f76bb0151c215ad5126d0983a6279c45713600004e921281d708fa</code></li>
+    <li><strong>Tested:</strong> ABA v0.12.0, Windows 11 Pro 24H2 x64 (emulated), <time datetime="2026-12-04">4 December 2026</time></li>
+  </ul>
+  <details class="pf-evidence">
+    <summary>Evidence: the app after the catch, and ABA's own report</summary>
+    <figure>
+      <img src="media/remus.webp" width="1200" height="705" loading="lazy" decoding="async" alt="The ABA app after the catch: “Frozen. Setup.exe opened your Atomic wallet bait. ABA froze it 1 s later and cut its internet.” Its timeline: sent 2.7 KB to s0ap.wiki at −1.6 s, opened the Atomic wallet bait at 0, frozen at +1.6 s.">
+      <figcaption>The ABA app on the test PC after the catch (cropped to the app's window).</figcaption>
+    </figure>
+    <h4>ABA's report</h4>
+    <p class="pf-rep-note">As ABA wrote it, lightly trimmed: the advice, the commands and the text found in its memory are left out. “Your” and “real” are ABA's words: on the test PC these were the real apps' folders, holding fake data. Times are the test PC's clock (UTC). <a href="reports/remus.txt">Plain text</a></p>
+    <pre class="pf-report" tabindex="0" aria-label="ABA's report"><code>ABA's alert
+-----------
+ CRITICAL  Possible stealer: Setup.exe opened your bait
+Fri Dec 4 2026, 05:35:26  ·  alert 4d1d
+Caught the moment it opened the bait (instant freeze). unsigned program
+running from a user-writable folder (C:\Users\labuser\Downloads): typical of
+stealers
+
+Baits touched
+  05:35:25.383 read Atomic Wallet
+    C:\Users\labuser\AppData\Roaming\atomic\Local Storage\leveldb\000027.log
+
+Did it take your real data?
+  No sign it read anything real. ABA was watching your Brave, your Chrome,
+  your Discord token store, your Edge, your FileZilla saved servers and 2 more
+  places your secrets are kept (since 05:33) the whole time it ran, and saw it
+  open none of them.
+
+Reader
+  Process         Setup.exe (pid 884)
+  Path            C:\Users\labuser\Downloads\Setup.exe
+  Signature       INVALID signature (The signature of the certificate cannot be verified.)
+  SHA-256         ad247b3100f76bb0151c215ad5126d0983a6279c45713600004e921281d708fa
+
+Network at detection
+  tcp  → 104.21.82.240:443
+
+Response
+  ✓ Freeze the process (and its children) so it can't upload
+    1 process(es) frozen the moment it opened the bait
+  ✓ Block that program's internet access
+    C:\Users\labuser\Downloads\Setup.exe
+  997 ms after it opened the bait
+
+ABA's report (aba autopsy), trimmed
+-----------------------------------
+Answer
+  No sign it read anything real. ABA was watching your Brave, your Chrome,
+  your Discord token store, your Edge, your FileZilla saved servers and 2 more
+  places your secrets are kept (since 05:33) the whole time it ran, and saw it
+  open none of them.
+  That's what ABA saw, not proof: ABA sees a file being opened through
+  Windows' own file auditing. A program that reads the disk underneath the
+  file system, reads a shadow copy, or has your browser hand it the data
+  (through its debugging port, or code injected into it) doesn't show up as
+  opening the file, and connections it had already closed aren't known.
+  While it ran, it sent about 2 KB to s0ap.wiki (104.21.82.240:443) at
+  05:35:23.
+
+What it sent over the network
+  05:35:23 s0ap.wiki (104.21.82.240:443) about 2 KB, 1 connection pid 884
+
+What ABA did
+  Caught on Fri Dec 4 2026 at 05:35:26, the moment it opened the bait (stopped
+  997 ms after).
+  Done: Froze it
+  Done: Cut its internet</code></pre>
+  </details>
+</section>
+<section class="pf-row" id="salat" aria-labelledby="salat-h">
+  <div class="pf-head">
+    <h3 id="salat-h">Salat</h3>
+    <span class="pf-badge">Frozen before it sent anything</span>
+  </div>
+  <div class="pf-stats">
+    <div class="pf-stat"><span class="pf-k">Bait open to frozen</span> <span class="pf-v">1.03&nbsp;s</span> <span class="pf-s">ABA's own measure, on an emulated PC. The freeze was logged done 1.8&nbsp;s after the bait open.</span></div>
+    <div class="pf-stat"><span class="pf-k">Sent after it had data</span> <span class="pf-v">0 bytes</span> <span class="pf-s">ABA's network record and a capture taken outside the test PC.</span></div>
+    <div class="pf-stat"><span class="pf-k">Caught by</span> <span class="pf-v pf-v-word">instant freeze</span> <span class="pf-s">ABA v0.12.0, default settings.</span></div>
+  </div>
+  <p>Ran from the Downloads folder as <code>Discord.exe</code>. It asked for administrator rights and got them without a prompt (the lab's setting, see How we tested). It wrote four copies of itself under AppData and Temp, and started one of them as a Windows service under the SYSTEM account, 0.6 s before its first file read. Then it opened the Telegram Desktop session and ABA's Electrum wallet bait, and was frozen there.</p>
+  <ul class="pf-facts">
+    <li><strong>What it read before the freeze:</strong> The Telegram Desktop session, 25 ms before the bait. Fake data in the real place.</li>
+    <li><strong>Sample:</strong> <a href="https://bazaar.abuse.ch/sample/03180bea996c928a72172dee4c06353403b1c0178cfdc9f1b4c7512ad7cafc55/">its page on MalwareBazaar</a>, SHA-256 <code class="pf-hash">03180bea996c928a72172dee4c06353403b1c0178cfdc9f1b4c7512ad7cafc55</code></li>
+    <li><strong>Tested:</strong> ABA v0.12.0, Windows 11 Pro 24H2 x64 (emulated), <time datetime="2026-12-04">4 December 2026</time></li>
+  </ul>
+  <div class="pf-second">
+    <h4>Its second process: alert after 9.2&nbsp;s, frozen 15.6&nbsp;s after its first bait</h4>
+    <p>The copy running as a service (<code>AppData\Local\Publishers\msedge.exe</code>) went on by itself. First it checked in with its server (fsbrf.org) and sent handshake packets the server never answered. Only then did it open the Telegram Desktop session and ABA's Exodus, Atomic and Electrum wallet baits.</p>
+    <p>ABA caught it through its backup path, Windows' file auditing, which is slower than instant freeze: the alert came 9.2 s after this copy's first bait open, and it was frozen, with 3 programs it had started, 15.6 s after it.</p>
+    <p>It sent nothing after it had read anything. Counted from the first process's bait open instead, the capture shows about 12 KB from this copy: that check-in and those handshake packets, all before the copy read anything.</p>
+  </div>
+  <details class="pf-evidence">
+    <summary>Evidence: the app after the catch, and ABA's own report</summary>
+    <figure>
+      <img src="media/salat.webp" width="1200" height="705" loading="lazy" decoding="async" alt="The ABA app after the catch of the first process: “Frozen. Discord.exe opened your Electrum wallet bait. ABA froze it 1 s later and cut its internet.” Its timeline: sent 461 bytes to 1.1.1.1 at −12.2 s, read the Telegram Desktop session at −0.03 s, opened the Electrum wallet bait at 0, frozen at +1.8 s.">
+      <figcaption>The ABA app on the test PC after the catch (cropped to the app's window).</figcaption>
+    </figure>
+    <h4>ABA's report, first process</h4>
+    <p class="pf-rep-note">As ABA wrote it, lightly trimmed: the advice, the commands and the text found in its memory are left out. “Your” and “real” are ABA's words: on the test PC these were the real apps' folders, holding fake data. Times are the test PC's clock (UTC). <a href="reports/salat-1.txt">Plain text</a></p>
+    <pre class="pf-report" tabindex="0" aria-label="ABA's report, first process"><code>ABA's alert
+-----------
+ CRITICAL  Possible stealer: Discord.exe opened your bait
+Fri Dec 4 2026, 05:03:06  ·  alert e865
+Caught the moment it opened the bait (instant freeze). unsigned program
+running from a user-writable folder (C:\Users\labuser\Downloads): typical of
+stealers
+
+Baits touched
+  05:03:05.621 read Electrum wallet
+    C:\Users\labuser\AppData\Roaming\Electrum\wallets\default_wallet
+
+Did it take your real data?
+  It opened your Telegram Desktop session, but it was frozen before it sent
+  anything: nothing left this PC. End it; you don't need to change anything.
+
+Reader
+  Process    Discord.exe (pid 7644)
+  Path       C:\Users\labuser\Downloads\Discord.exe
+  Signature  unsigned
+  SHA-256    03180bea996c928a72172dee4c06353403b1c0178cfdc9f1b4c7512ad7cafc55
+
+Network at detection
+  tcp  → 1.1.1.1:443
+  tcp  → 45.67.57.203:443
+  + 1 local or listening
+
+Response
+  ✓ Freeze the process (and its children) so it can't upload
+    1 process(es) frozen the moment it opened the bait
+  ✓ Block that program's internet access
+    C:\Users\labuser\Downloads\Discord.exe
+  1030 ms after it opened the bait
+
+ABA's report (aba autopsy), trimmed
+-----------------------------------
+Answer
+  It opened your Telegram Desktop session, but it was frozen before it sent
+  anything: nothing left this PC. End it; you don't need to change anything.
+  Your Telegram Desktop session: key_datas, D877F783D5D3EF8Cs, maps at
+  05:03:05, 25 ms before it opened the bait (the flight recorder saw it open
+  it).
+  Before it opened anything of yours, it sent about 461 bytes to 1.1.1.1:443
+  at 05:02:53; it sent about 10 KB to 45.67.57.203:443 at 05:02:53. That was
+  before it had your data.
+  From the moment it opened your data until it was frozen, neither it nor
+  anything it started sent anything over the network: ABA's network record was
+  running the whole time and missed nothing.
+  It's frozen and cut off from the network now, so nothing more can leave. End
+  it (aba kill 20261204-050306-e865) and delete anything it left behind;
+  there's nothing else to do.
+  (ABA sees what this program and the programs it started send; not data it
+  may have handed to another program.)
+
+What it sent over the network
+  05:02:53 1.1.1.1 about 461 bytes, 1 connection pid 7644 - before it opened
+  anything of yours
+  05:02:53 45.67.57.203 about 10 KB, 1 connection pid 7644 - before it opened
+  anything of yours
+  Nothing left this PC once it could have had your data: ABA's network record
+  ran the whole time and saw no send by it or anything it started.
+
+Real data it opened
+  05:03:05 your Telegram Desktop session
+  C:\Users\labuser\AppData\Roaming\Telegram Desktop\tdata\key_datas (25 ms
+  before it opened the bait) pid 7644 - the flight recorder saw it open it
+  05:03:05 your Telegram Desktop session
+  C:\Users\labuser\AppData\Roaming\Telegram Desktop\tdata\D877F783D5D3EF8Cs
+  (23 ms before it opened the bait) pid 7644 - the flight recorder saw it open
+  it
+  05:03:05 your Telegram Desktop session
+  C:\Users\labuser\AppData\Roaming\Telegram
+  Desktop\tdata\D877F783D5D3EF8C\maps (19 ms before it opened the bait) pid
+  7644 - the flight recorder saw it open it
+
+What ABA did
+  Caught on Fri Dec 4 2026 at 05:03:06, the moment it opened the bait (stopped
+  1030 ms after).
+  Done: Froze it
+  Done: Cut its internet</code></pre>
+    <h4>ABA's report, second process</h4>
+    <p class="pf-rep-note">As ABA wrote it, lightly trimmed: the advice, the commands and the text found in its memory are left out. “Your” and “real” are ABA's words: on the test PC these were the real apps' folders, holding fake data. Times are the test PC's clock (UTC). <a href="reports/salat-2.txt">Plain text</a></p>
+    <pre class="pf-report" tabindex="0" aria-label="ABA's report, second process"><code>ABA's alert
+-----------
+ CRITICAL  Possible stealer: msedge.exe read your bait
+Fri Dec 4 2026, 05:03:23  ·  alert bc20
+unsigned program running from a user-writable folder
+(C:\Users\labuser\AppData\Local\Publishers): typical of stealers
+
+Baits touched
+  05:03:20.488 read Exodus wallet
+    C:\Users\labuser\AppData\Roaming\Exodus\exodus.wallet\info.seco
+  05:03:20.889 read Exodus wallet
+    C:\Users\labuser\AppData\Roaming\Exodus\exodus.wallet\passphrase.json
+  05:03:21.225 read Exodus wallet
+    C:\Users\labuser\AppData\Roaming\Exodus\exodus.wallet\seed.seco
+  05:03:21.761 read Atomic Wallet
+    C:\Users\labuser\AppData\Roaming\atomic\Local Storage\leveldb\000098.log
+  05:03:23.279 read Atomic Wallet
+    C:\Users\labuser\AppData\Roaming\atomic\Local Storage\leveldb\CURRENT
+  05:03:27.493 read Electrum wallet
+    C:\Users\labuser\AppData\Roaming\Electrum\wallets\default_wallet
+
+Did it take your real data?
+  It opened your Telegram Desktop session, but it was frozen before it sent
+  anything: nothing left this PC. End it; you don't need to change anything.
+
+Reader
+  Process    msedge.exe (pid 5632)
+  Path       C:\Users\labuser\AppData\Local\Publishers\msedge.exe
+  Signature  unsigned
+  SHA-256    03180bea996c928a72172dee4c06353403b1c0178cfdc9f1b4c7512ad7cafc55
+
+Network at detection
+  tcp  → 45.67.57.203:443
+  tcp  → 1.1.1.1:443
+  + 3 local or listening
+
+Response
+  ✓ Freeze the process (and its children) so it can't upload
+    4 process(es) frozen
+  ✓ Block that program's internet access
+    C:\Users\labuser\AppData\Local\Publishers\msedge.exe
+  9181 ms after the read was logged
+
+ABA's report (aba autopsy), trimmed
+-----------------------------------
+Answer
+  It opened your Telegram Desktop session, but it was frozen before it sent
+  anything: nothing left this PC. End it; you don't need to change anything.
+  Your Telegram Desktop session: key_datas, D877F783D5D3EF8Cs, maps at
+  05:03:20, 54 ms before it opened the bait (the flight recorder saw it open
+  it).
+  Before it opened anything of yours, it sent about 922 bytes to 1.1.1.1:443
+  at 05:03:10; it sent about 11 KB to 45.67.57.203:443 at 05:03:10. That was
+  before it had your data.
+  From the moment it opened your data until it was frozen, neither it nor
+  anything it started sent anything over the network: ABA's network record was
+  running the whole time and missed nothing.
+  It's frozen and cut off from the network now, so nothing more can leave. End
+  it (aba kill 20261204-050323-bc20) and delete anything it left behind;
+  there's nothing else to do.
+  (ABA sees what this program and the programs it started send; not data it
+  may have handed to another program.)
+
+What it sent over the network
+  05:03:10 1.1.1.1 about 922 bytes, 2 connections pid 5632 - before it opened
+  anything of yours
+  05:03:10 45.67.57.203 about 11 KB, 2 connections pid 5632 - before it opened
+  anything of yours
+  Nothing left this PC once it could have had your data: ABA's network record
+  ran the whole time and saw no send by it or anything it started.
+
+Real data it opened
+  05:03:20 your Telegram Desktop session
+  C:\Users\labuser\AppData\Roaming\Telegram Desktop\tdata\key_datas (54 ms
+  before it opened the bait) pid 5632 - the flight recorder saw it open it
+  05:03:20 your Telegram Desktop session
+  C:\Users\labuser\AppData\Roaming\Telegram Desktop\tdata\D877F783D5D3EF8Cs
+  (47 ms before it opened the bait) pid 5632 - the flight recorder saw it open
+  it
+  05:03:20 your Telegram Desktop session
+  C:\Users\labuser\AppData\Roaming\Telegram
+  Desktop\tdata\D877F783D5D3EF8C\maps (41 ms before it opened the bait) pid
+  5632 - the flight recorder saw it open it
+
+What ABA did
+  Caught on Fri Dec 4 2026 at 05:03:23 (stopped 9181 ms after).
+  Done: Froze it and 3 process(es) it started
+  Done: Cut its internet</code></pre>
+  </details>
+</section>
+  <!-- PROOF FAMILIES: END -->
+
+  <h2 id="limits">What this doesn't show</h2>
+  <ul>
+    <li><strong>Every stealer.</strong> These are six samples. ABA catches a stealer that opens one of its baits; one that never touches a bait can get past it. <a href="https://github.com/vulnix0x4/a-better-antivirus#honest-limitations">The limits, in plain words</a>.</li>
+    <li><strong>That nothing was read.</strong> Four of the six (Arechclient2, MassLogger, Phemedrone and Salat) read real-looking files before they reached a bait. On your PC that would be your data. ABA froze them before they sent it, and its report lists what they opened.</li>
+    <li><strong>Times on a real PC.</strong> The times are from the emulated test PC. A real PC runs these steps faster; we haven't measured them there for this page.</li>
+  </ul>
+
+  <aside class="cta-box" aria-labelledby="cta-title">
+    <h2 id="cta-title">Try it on your PC</h2>
+    <p>ABA plants fake passwords, wallets and app logins where infostealers look, and freezes any program that opens one. Free and open source, for Windows, macOS and Linux. Keep your antivirus on: ABA works next to it.</p>
+    <div class="cta">
+      <a class="btn btn-lg" href="https://github.com/vulnix0x4/a-better-antivirus/releases/latest/download/ABA-Setup.exe">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>
+        Download for Windows
+      </a>
+      <a class="btn btn-lg btn-ghost" href="../#demo">See the demo</a>
+    </div>
+  </aside>
+</article>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div class="foot-brand">
+      <a class="brand" href="../" aria-label="A Better Antivirus, front page"><img src="../logo.svg" alt="" width="24" height="24" loading="lazy"><span>A Better Antivirus</span></a>
+      <p>Free, open-source protection against infostealers. Use it alongside Windows Defender.</p>
+    </div>
+    <nav aria-label="Project links">
+      <ul class="foot-links">
+        <li><a href="https://github.com/vulnix0x4/a-better-antivirus">GitHub</a></li>
+        <li><a href="https://discord.gg/vulnix">Discord</a></li>
+        <li><a href="https://github.com/vulnix0x4/a-better-antivirus/releases">Releases</a></li>
+        <li><a href="https://github.com/vulnix0x4/a-better-antivirus/blob/main/CHANGELOG.md">Changelog</a></li>
+        <li><a href="https://github.com/vulnix0x4/a-better-antivirus/blob/main/SECURITY.md">Security policy</a></li>
+        <li><a href="https://github.com/vulnix0x4/a-better-antivirus/blob/main/LICENSE">License (MIT)</a></li>
+        <li><a href="https://github.com/vulnix0x4/a-better-antivirus/issues">Report a bug</a></li>
+      </ul>
+    </nav>
+    <p class="foot-fine">Windows and Microsoft Defender are trademarks of Microsoft. ABA is an independent project, not affiliated with Microsoft or with any company named on this page. Malware family names are the names security researchers use for them. Fonts: Bricolage Grotesque and Geist (<a href="../fonts/LICENSE-geist.txt">SIL Open Font License</a>).</p>
+  </div>
+</footer>
+</body>
+</html>

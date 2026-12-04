@@ -437,9 +437,10 @@ func isLangPage(file string) bool {
 	return false
 }
 
-// skipped in llms-full.txt: navigation and the download box.
+// skipped in llms-full.txt: navigation, the download box, and the proof
+// page's evidence (screenshots and ABA's whole reports, linked instead).
 func skipBlock(n *html.Node) bool {
-	return n.Data == "nav" || n.Data == "aside" || hasClass(n, "more") || n.Data == "script"
+	return n.Data == "nav" || n.Data == "aside" || hasClass(n, "more") || n.Data == "script" || hasClass(n, "pf-evidence")
 }
 
 // mdBlocks turns a block of a page into Markdown (headings, paragraphs,

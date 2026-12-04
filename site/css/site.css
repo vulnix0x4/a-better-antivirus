@@ -448,6 +448,70 @@ b, strong { font-weight: 600; color: var(--ink); }
   .table td::before { content: attr(data-label); display: block; font: 500 12.5px/1.4 var(--mono); color: var(--ink-3); margin-bottom: 2px; }
 }
 
+/* ---------- the test results page (site/proof/) ----------
+   Its results table and family sections are made by scripts/sitei18n from proof/results.json. */
+.proof-more { margin-top: 14px; font-size: 15.5px; }   /* the front page's link to it, under the video */
+.proof-more a { font-weight: 600; }
+.article .pf-emu { margin-top: 0; }
+.pf-em { display: block; margin-top: 2px; font: 500 12.5px/1.4 var(--mono); color: var(--ink-3); }
+.pf-band { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.article .pf-band { margin: 28px 0 0; padding: 0; }
+.article .pf-band li { margin: 0; padding: 18px 20px; display: grid; align-content: start; gap: 6px; border-radius: 16px; background: linear-gradient(160deg, rgba(166, 219, 255, .09), transparent 60%), var(--panel); border: 1px solid rgba(166, 219, 255, .2); }
+.pf-band .pf-v { font-size: 40px; }
+.pf-band .pf-v-word { font-size: 24px; line-height: 1.2; padding-top: 8px; }
+.pf-band .pf-s { font-size: 14.5px; color: var(--ink-2); }
+.article .pf-emu + .table, .pf-sum + p { margin-top: 16px; }
+.pf-sum tbody th { width: auto; }
+.pf-t { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table td.pf-t { color: var(--ink); font-weight: 600; }
+.pf-t .pf-em { white-space: normal; font-weight: 500; }
+.pf-sum tbody th a { color: var(--ink); font-weight: 600; text-decoration: none; }
+.pf-sum tbody th a:hover { color: var(--ice); text-decoration: underline; }
+.pf-row { margin-top: 24px; padding: 24px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); scroll-margin-top: 84px; }
+.pf-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.article .pf-head h3 { margin: 0; font-size: 27px; }
+.pf-aka { color: var(--ink-3); font-weight: 600; font-size: .66em; letter-spacing: -.005em; }
+.pf-badge { display: inline-flex; align-items: center; gap: 9px; padding: 6px 12px; border-radius: 999px; font: 600 13.5px/1.25 var(--text); color: var(--ice); background: rgba(166, 219, 255, .08); border: 1px solid rgba(166, 219, 255, .28); }
+.pf-badge::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 2px; transform: rotate(45deg); background: var(--ice); box-shadow: 0 0 10px rgba(166, 219, 255, .9); }
+.pf-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0 4px; }
+.pf-stat { display: grid; align-content: start; gap: 4px; padding: 14px 16px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line); }
+.pf-k { font: 500 12.5px/1.35 var(--mono); color: var(--ink-3); }
+.pf-v { font: 700 30px/1.1 var(--display); letter-spacing: -.02em; color: var(--ice); }
+.pf-v-word { font-size: 20px; line-height: 1.3; color: var(--ink); }
+.pf-s { font-size: 13.5px; line-height: 1.45; color: var(--ink-3); }
+.pf-row > p { margin-top: 14px; }
+.pf-hash { overflow-wrap: anywhere; word-break: break-all; }
+.pf-row code, .pf-second code { overflow-wrap: anywhere; }
+.pf-second { margin-top: 20px; padding: 16px 18px; border-radius: 12px; background: rgba(255, 207, 102, .06); border: 1px solid rgba(255, 207, 102, .22); }
+.article .pf-second h4 { margin: 0 0 8px; font: 600 16.5px/1.35 var(--text); color: var(--ink); }
+.pf-second p + p { margin-top: 10px; }
+.pf-evidence { margin-top: 18px; border-top: 1px solid var(--line); }
+.pf-evidence summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; font-weight: 600; color: var(--ice); }
+.pf-evidence summary::-webkit-details-marker { display: none; }
+.pf-evidence summary::after { content: ""; flex: none; width: 10px; height: 10px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translate(-2px, -2px); transition: transform .2s ease; }
+.pf-evidence[open] summary::after { transform: rotate(225deg) translate(-2px, -2px); }
+.pf-evidence summary:hover { color: #d4eeff; }
+.pf-evidence figure { margin: 6px 0 0; }
+.pf-evidence img { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line-2); background: #e9eee9; }
+.pf-evidence figcaption { margin-top: 8px; font-size: 13.5px; color: var(--ink-3); }
+.article .pf-evidence h4 { margin: 24px 0 6px; font: 600 16px/1.3 var(--text); color: var(--ink); }
+.article .pf-rep-note { font-size: 14px; color: var(--ink-3); }
+.pf-report { margin: 10px 0 0; max-height: 560px; overflow: auto; padding: 14px; background: #080908; border: 1px solid var(--line); border-radius: 10px; font: 12.5px/1.55 var(--mono); color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pf-report code { background: none; padding: 0; font-size: inherit; }
+@media (max-width: 639px) {
+  .pf-band { grid-template-columns: 1fr; gap: 8px; }
+  .article .pf-band li { padding: 14px 16px; }
+  .pf-band .pf-v { font-size: 32px; }
+  .pf-band .pf-v-word { font-size: 21px; padding-top: 0; }
+  .pf-t { white-space: normal; }
+  .pf-row { padding: 18px 16px; margin-top: 18px; }
+  .article .pf-head h3 { font-size: 24px; }
+  .pf-stats { grid-template-columns: 1fr; gap: 8px; }
+  .pf-stat { padding: 12px 14px; }
+  .pf-v { font-size: 26px; }
+  .pf-report { font-size: 11.5px; padding: 12px; }
+}
+
 /* ---------- short screens (a phone on its side) ---------- */
 @media (max-height: 520px) and (orientation: landscape) {
   .top { position: static; }

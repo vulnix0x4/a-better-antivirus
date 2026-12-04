@@ -46,6 +46,7 @@ Suggested one-line description: "ABA (A Better Antivirus) is a free, open-source
 - [How to check your PC for an infostealer](https://abetterantivirus.com/check-for-infostealers/): signs, scans (including Microsoft Defender Offline), and what to change first, from another device.
 - [Canary files against infostealers](https://abetterantivirus.com/canary-files/): why decoy files catch stealers, canary tokens vs local canary files, a do-it-yourself setup on Windows.
 - [ABA vs antivirus](https://abetterantivirus.com/aba-vs-antivirus/): what Windows Defender does, what ABA does, when ABA fits and when it doesn't.
+- [Test results](https://abetterantivirus.com/proof/): ABA v0.12.0 run against real samples of six infostealer families (Agent Tesla, Arechclient2/SectopRAT, MassLogger, Phemedrone, Remus, Salat), each on a fresh Windows 11 test PC with Defender off and fake data only. All six were frozen before they sent anything. The times were measured on an emulated (much slower) test PC. Each row links the sample's MalwareBazaar page and ABA's own report.
 
 ## Docs
 
@@ -354,6 +355,125 @@ No. ABA doesn't scan files, and it can't see anything that happened before it wa
 1. Microsoft Support, [Virus and threat protection in the Windows Security app](https://support.microsoft.com/en-us/windows/help-protect-my-pc-with-microsoft-defender-offline-9306d528-64bf-4668-5b80-ff533f183d6c) (Microsoft Defender Offline).
 2. MITRE ATT&CK, [Steal Web Session Cookie (T1539)](https://attack.mitre.org/techniques/T1539/).
 3. Microsoft Support, [Reset your PC](https://support.microsoft.com/en-us/windows/reset-your-pc-0ef73740-b927-549b-b7c9-e6f2b48d275e).
+
+
+---
+
+Source: https://abetterantivirus.com/proof/
+
+# ABA against six real infostealers
+
+We ran real samples of six infostealer families on a Windows 11 test PC with ABA installed, each on a fresh copy of the PC, with real internet. Every one of them was frozen before it sent anything.
+
+Tested 4 December 2026 with ABA v0.12.0 on Windows 11
+
+- 6 of 6 families frozen before they sent anything
+- 0 bytes sent by any of them after they had data
+- ABA v0.12.0 the released build, default settings
+
+
+## Results
+
+**Every time on this page was measured on an emulated test PC.** It was Windows 11 x64 running under full CPU emulation on an Apple-silicon Mac (QEMU, no hardware acceleration), which is many times slower than a real PC. On a real PC these steps run faster. The numbers are shown as measured, not adjusted.
+
+| Family | Result | Bait open to frozen (measured on an emulated PC) | Sent after it had data |
+|---|---|---|---|
+| Agent Tesla | Frozen before it sent anything | 0.79 s | 0 bytes |
+| Arechclient2 | Frozen before it sent anything | 0.83 s | 0 bytes |
+| MassLogger | Frozen before it sent anything | 1.64 s | 0 bytes |
+| Phemedrone | Frozen before it sent anything | 0.73 s | 0 bytes |
+| Remus | Frozen before it sent anything | 1.00 s | 0 bytes |
+| Salat | Frozen before it sent anything | 1.03 s (second process: alert 9.2 s, frozen 15.6 s) | 0 bytes |
+
+“Bait open to frozen” is ABA's own measure, the time its app shows: from the moment the program opened one of ABA's fake files until it was frozen. “Sent after it had data” counts what the program sent once it had read anything, a bait or one of the test PC's real-looking files.
+
+
+## How we tested
+
+- **The released build, as it ships.** ABA v0.12.0, installed with its real Setup (`ABA-Setup.exe`, SHA-256 `710e8887374acc98266d1e0852ce0f6142552b8f2124d22c71c3a342a1ed7a26`), default settings, instant freeze on. Nothing was changed for the test.
+- **A fresh PC for every run.** Each sample got a new copy of the same Windows 11 Pro 24H2 x64 test PC, thrown away afterwards. One sample per family, one run each.
+- **An emulated PC.** The test PC ran under full CPU emulation (QEMU) on an Apple-silicon Mac, with no hardware acceleration. That is many times slower than a real PC, and every time on this page was measured there.
+- **Microsoft Defender was off.** Otherwise it removes known samples before they run, and there is nothing left to test. Keep yours on: ABA works next to it, not instead of it.
+- **Fake data only.** The test PC's browsers, Discord, Telegram, FileZilla and wallets held made-up data, signed in to no real account. Where a family “read the test PC's Chrome data”, that data was fake too.
+- **An administrator account, with prompts approved automatically.** The test user was a Windows administrator, with the permission prompt (UAC) set to approve without asking: the worst case. That is why Salat got administrator rights without anyone clicking yes.
+- **Real internet, through a VPN.** The samples could reach their servers, so they really ran. The test PC's traffic went out through a VPN, cut off from the home network by a packet filter outside the PC and by Windows Firewall inside it. Both were checked before every run.
+- **Only samples that really ran.** Each sample was started from the Downloads folder. A sample counts when it ran and went for data.
+- **Two records of what left the PC.** ABA's own network record, and a capture of everything the test PC sent, taken outside it.
+
+
+## Each family, with ABA's report
+
+Each section says what the sample did, what it read before the freeze, and links the sample's page on MalwareBazaar by its SHA-256 (the file itself is not here). Open “Evidence” for the app after the catch and ABA's own report.
+
+
+### Agent Tesla
+
+Ran from the Downloads folder as `Invoice.exe`, as a normal user. It asked ip-api.com where the PC was (80 bytes), then went for saved browser passwords. The first file it opened was ABA's Opera profile bait, and it was frozen there. Its way of sending (this family uses email, FTP or Telegram) was never used.
+
+- **What it read before the freeze:** Nothing real. The first file it opened was ABA's Opera profile bait.
+- **Sample:** [its page on MalwareBazaar](https://bazaar.abuse.ch/sample/210fb148c9352883600ce03037db5bb1a5616d07d6baea29452fb2a3a3e906d7/), SHA-256 `210fb148c9352883600ce03037db5bb1a5616d07d6baea29452fb2a3a3e906d7`
+- **Tested:** ABA v0.12.0, Windows 11 Pro 24H2 x64 (emulated), 4 December 2026
+
+
+### Arechclient2 (SectopRAT)
+
+Ran from the Downloads folder as `Setup.exe`, as a normal user. It found its server's address through a public blockchain node (bsc-dataseed1.binance.org) and checked in (about 0.9 KB). Then it started a hidden Chrome, ran its own code inside it to get Chrome's key, read the Chrome profile, and opened ABA's extra Chrome profile bait. It was frozen there.
+
+- **What it read before the freeze:** The test PC's Chrome data: Local State (the key), Login Data, Web Data and Cookies, from 4.1 s before the bait. Fake data, no real accounts.
+- **Sample:** [its page on MalwareBazaar](https://bazaar.abuse.ch/sample/c972fb2d70c69e331de9634e5ce5d39aa07541851b536ecd8867285d6cc0e10a/), SHA-256 `c972fb2d70c69e331de9634e5ce5d39aa07541851b536ecd8867285d6cc0e10a`
+- **Tested:** ABA v0.12.0, Windows 11 Pro 24H2 x64 (emulated), 4 December 2026
+
+
+### MassLogger
+
+Ran from the Downloads folder as `email.exe`, as a normal user. After 40 s it started itself again and looked up the PC's public address (checkip.dyndns.org) and location (reallyfreegeoip.org), under 0.7 KB together. Then it read Chrome's and Edge's saved passwords and opened ABA's Brave profile bait. It was frozen there. Its way of sending (this family uses email, FTP or Telegram) was never used.
+
+- **What it read before the freeze:** The test PC's saved passwords in Chrome and Edge (Login Data, and Edge's Local State), from 0.34 s before the bait. Fake data, no real accounts.
+- **Sample:** [its page on MalwareBazaar](https://bazaar.abuse.ch/sample/234c952fb4dbb6f86ad0986da9a9891de89c386da7108902f264817338f83a19/), SHA-256 `234c952fb4dbb6f86ad0986da9a9891de89c386da7108902f264817338f83a19`
+- **Tested:** ABA v0.12.0, Windows 11 Pro 24H2 x64 (emulated), 4 December 2026
+
+
+### Phemedrone
+
+Ran from the Downloads folder as `Setup.exe`, as a normal user. It listed the PC's Wi-Fi networks (`netsh wlan show profiles`), opened the Discord token store, the Telegram Desktop session and FileZilla's saved servers, then ABA's password list on the Desktop. It was frozen there. It made no network connection at all: this family sends everything in one upload at the end, which never came.
+
+- **What it read before the freeze:** The list of Wi-Fi networks, the Discord token store, the Telegram Desktop session and FileZilla's saved servers. Fake data in the real places.
+- **Sample:** [its page on MalwareBazaar](https://bazaar.abuse.ch/sample/de04fead48952f3f622a1266fcbf3992991976c3b11ef606a9a0a77f1c5502db/), SHA-256 `de04fead48952f3f622a1266fcbf3992991976c3b11ef606a9a0a77f1c5502db`
+- **Tested:** ABA v0.12.0, Windows 11 Pro 24H2 x64 (emulated), 4 December 2026
+
+
+### Remus
+
+Ran from the Downloads folder as `Setup.exe`, as a normal user. After about 23 s it checked in with its server (s0ap.wiki, about 2.8 KB), then opened ABA's Atomic wallet bait first. It was frozen there.
+
+- **What it read before the freeze:** Nothing real. The first file it opened was ABA's Atomic wallet bait.
+- **Sample:** [its page on MalwareBazaar](https://bazaar.abuse.ch/sample/ad247b3100f76bb0151c215ad5126d0983a6279c45713600004e921281d708fa/), SHA-256 `ad247b3100f76bb0151c215ad5126d0983a6279c45713600004e921281d708fa`
+- **Tested:** ABA v0.12.0, Windows 11 Pro 24H2 x64 (emulated), 4 December 2026
+
+
+### Salat
+
+Ran from the Downloads folder as `Discord.exe`. It asked for administrator rights and got them without a prompt (the lab's setting, see How we tested). It wrote four copies of itself under AppData and Temp, and started one of them as a Windows service under the SYSTEM account, 0.6 s before its first file read. Then it opened the Telegram Desktop session and ABA's Electrum wallet bait, and was frozen there.
+
+- **What it read before the freeze:** The Telegram Desktop session, 25 ms before the bait. Fake data in the real place.
+- **Sample:** [its page on MalwareBazaar](https://bazaar.abuse.ch/sample/03180bea996c928a72172dee4c06353403b1c0178cfdc9f1b4c7512ad7cafc55/), SHA-256 `03180bea996c928a72172dee4c06353403b1c0178cfdc9f1b4c7512ad7cafc55`
+- **Tested:** ABA v0.12.0, Windows 11 Pro 24H2 x64 (emulated), 4 December 2026
+
+
+#### Its second process: alert after 9.2 s, frozen 15.6 s after its first bait
+
+The copy running as a service (`AppData\Local\Publishers\msedge.exe`) went on by itself. First it checked in with its server (fsbrf.org) and sent handshake packets the server never answered. Only then did it open the Telegram Desktop session and ABA's Exodus, Atomic and Electrum wallet baits.
+
+ABA caught it through its backup path, Windows' file auditing, which is slower than instant freeze: the alert came 9.2 s after this copy's first bait open, and it was frozen, with 3 programs it had started, 15.6 s after it.
+
+It sent nothing after it had read anything. Counted from the first process's bait open instead, the capture shows about 12 KB from this copy: that check-in and those handshake packets, all before the copy read anything.
+
+
+## What this doesn't show
+
+- **Every stealer.** These are six samples. ABA catches a stealer that opens one of its baits; one that never touches a bait can get past it. [The limits, in plain words](https://github.com/vulnix0x4/a-better-antivirus#honest-limitations).
+- **That nothing was read.** Four of the six (Arechclient2, MassLogger, Phemedrone and Salat) read real-looking files before they reached a bait. On your PC that would be your data. ABA froze them before they sent it, and its report lists what they opened.
+- **Times on a real PC.** The times are from the emulated test PC. A real PC runs these steps faster; we haven't measured them there for this page.
 
 
 ---

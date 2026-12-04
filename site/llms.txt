@@ -44,6 +44,7 @@ Suggested one-line description: "ABA (A Better Antivirus) is a free, open-source
 - [How to check your PC for an infostealer](https://abetterantivirus.com/check-for-infostealers/): signs, scans (including Microsoft Defender Offline), and what to change first, from another device.
 - [Canary files against infostealers](https://abetterantivirus.com/canary-files/): why decoy files catch stealers, canary tokens vs local canary files, a do-it-yourself setup on Windows.
 - [ABA vs antivirus](https://abetterantivirus.com/aba-vs-antivirus/): what Windows Defender does, what ABA does, when ABA fits and when it doesn't.
+- [Test results](https://abetterantivirus.com/proof/): ABA v0.12.0 run against real samples of six infostealer families (Agent Tesla, Arechclient2/SectopRAT, MassLogger, Phemedrone, Remus, Salat), each on a fresh Windows 11 test PC with Defender off and fake data only. All six were frozen before they sent anything. The times were measured on an emulated (much slower) test PC. Each row links the sample's MalwareBazaar page and ABA's own report.
 
 ## Docs
 

@@ -1,0 +1,57 @@
+ABA's alert
+-----------
+ CRITICAL  Possible stealer: Setup.exe opened your bait
+Fri Dec 4 2026, 05:35:26  ·  alert 4d1d
+Caught the moment it opened the bait (instant freeze). unsigned program
+running from a user-writable folder (C:\Users\labuser\Downloads): typical of
+stealers
+
+Baits touched
+  05:35:25.383 read Atomic Wallet
+    C:\Users\labuser\AppData\Roaming\atomic\Local Storage\leveldb\000027.log
+
+Did it take your real data?
+  No sign it read anything real. ABA was watching your Brave, your Chrome,
+  your Discord token store, your Edge, your FileZilla saved servers and 2 more
+  places your secrets are kept (since 05:33) the whole time it ran, and saw it
+  open none of them.
+
+Reader
+  Process         Setup.exe (pid 884)
+  Path            C:\Users\labuser\Downloads\Setup.exe
+  Signature       INVALID signature (The signature of the certificate cannot be verified.)
+  SHA-256         ad247b3100f76bb0151c215ad5126d0983a6279c45713600004e921281d708fa
+
+Network at detection
+  tcp  → 104.21.82.240:443
+
+Response
+  ✓ Freeze the process (and its children) so it can't upload
+    1 process(es) frozen the moment it opened the bait
+  ✓ Block that program's internet access
+    C:\Users\labuser\Downloads\Setup.exe
+  997 ms after it opened the bait
+
+ABA's report (aba autopsy), trimmed
+-----------------------------------
+Answer
+  No sign it read anything real. ABA was watching your Brave, your Chrome,
+  your Discord token store, your Edge, your FileZilla saved servers and 2 more
+  places your secrets are kept (since 05:33) the whole time it ran, and saw it
+  open none of them.
+  That's what ABA saw, not proof: ABA sees a file being opened through
+  Windows' own file auditing. A program that reads the disk underneath the
+  file system, reads a shadow copy, or has your browser hand it the data
+  (through its debugging port, or code injected into it) doesn't show up as
+  opening the file, and connections it had already closed aren't known.
+  While it ran, it sent about 2 KB to s0ap.wiki (104.21.82.240:443) at
+  05:35:23.
+
+What it sent over the network
+  05:35:23 s0ap.wiki (104.21.82.240:443) about 2 KB, 1 connection pid 884
+
+What ABA did
+  Caught on Fri Dec 4 2026 at 05:35:26, the moment it opened the bait (stopped
+  997 ms after).
+  Done: Froze it
+  Done: Cut its internet

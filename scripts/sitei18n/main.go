@@ -4,8 +4,10 @@
 //
 //	go run ./scripts/sitei18n
 //
-// Run it after changing site/index.html, a language's words or a guide
-// (site/<name>/index.html), and commit what it writes: the language pages,
+// Run it after changing site/index.html, a language's words, a guide
+// (site/<name>/index.html) or the proof page's results
+// (site/proof/results.json, proof.go), and commit what it writes: the
+// proof page's results, the language pages,
 // the front pages' structured data (also in site/index.html), site/sitemap.xml,
 // site/llms-full.txt and scripts/sitei18n/lastmod.json (the day each page
 // last changed). It also writes the version under the downloads, from
@@ -234,6 +236,14 @@ func run() error {
 	}
 	// The version under the downloads, from CHANGELOG.md (see version.go).
 	if err := StampVersion(root); err != nil {
+		return err
+	}
+	// The proof page's results, from site/proof/results.json (see proof.go).
+	proof, err := ProofPage(root)
+	if err != nil {
+		return err
+	}
+	if err := write(root, filepath.Join("site", proofDir, "index.html"), proof); err != nil {
 		return err
 	}
 	// The English pages first, so the translations are made from stamped ones.

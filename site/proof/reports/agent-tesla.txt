@@ -1,0 +1,57 @@
+ABA's alert
+-----------
+ CRITICAL  Possible stealer: Invoice.exe opened your bait
+Fri Dec 4 2026, 06:12:45  ·  alert 5d16
+Caught the moment it opened the bait (instant freeze). unsigned program
+running from a user-writable folder (C:\Users\labuser\Downloads): typical of
+stealers
+
+Baits touched
+  06:12:44.514 read Opera browser profile
+    C:\Users\labuser\AppData\Roaming\Opera Software\Opera Stable\Default\Login Data
+
+Did it take your real data?
+  No sign it read anything real. ABA was watching your Brave, your Chrome,
+  your Discord token store, your Edge, your FileZilla saved servers and 2 more
+  places your secrets are kept (since 06:10) the whole time it ran, and saw it
+  open none of them.
+
+Reader
+  Process         Invoice.exe (pid 4944)
+  Path            C:\Users\labuser\Downloads\Invoice.exe
+  Signature       unsigned
+  SHA-256         210fb148c9352883600ce03037db5bb1a5616d07d6baea29452fb2a3a3e906d7
+
+Network at detection
+  tcp  → 208.95.112.1:80
+
+Response
+  ✓ Freeze the process (and its children) so it can't upload
+    1 process(es) frozen the moment it opened the bait
+  ✓ Block that program's internet access
+    C:\Users\labuser\Downloads\Invoice.exe
+  788 ms after it opened the bait
+
+ABA's report (aba autopsy), trimmed
+-----------------------------------
+Answer
+  No sign it read anything real. ABA was watching your Brave, your Chrome,
+  your Discord token store, your Edge, your FileZilla saved servers and 2 more
+  places your secrets are kept (since 06:10) the whole time it ran, and saw it
+  open none of them.
+  That's what ABA saw, not proof: ABA sees a file being opened through
+  Windows' own file auditing. A program that reads the disk underneath the
+  file system, reads a shadow copy, or has your browser hand it the data
+  (through its debugging port, or code injected into it) doesn't show up as
+  opening the file, and connections it had already closed aren't known.
+  While it ran, it sent about 80 bytes to ip-api.com (208.95.112.1:80) at
+  06:12:44.
+
+What it sent over the network
+  06:12:44 ip-api.com (208.95.112.1:80) about 80 bytes, 1 connection pid 4944
+
+What ABA did
+  Caught on Fri Dec 4 2026 at 06:12:45, the moment it opened the bait (stopped
+  788 ms after).
+  Done: Froze it
+  Done: Cut its internet

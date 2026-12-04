@@ -1,0 +1,88 @@
+ABA's alert
+-----------
+ CRITICAL  Possible stealer: msedge.exe read your bait
+Fri Dec 4 2026, 05:03:23  ·  alert bc20
+unsigned program running from a user-writable folder
+(C:\Users\labuser\AppData\Local\Publishers): typical of stealers
+
+Baits touched
+  05:03:20.488 read Exodus wallet
+    C:\Users\labuser\AppData\Roaming\Exodus\exodus.wallet\info.seco
+  05:03:20.889 read Exodus wallet
+    C:\Users\labuser\AppData\Roaming\Exodus\exodus.wallet\passphrase.json
+  05:03:21.225 read Exodus wallet
+    C:\Users\labuser\AppData\Roaming\Exodus\exodus.wallet\seed.seco
+  05:03:21.761 read Atomic Wallet
+    C:\Users\labuser\AppData\Roaming\atomic\Local Storage\leveldb\000098.log
+  05:03:23.279 read Atomic Wallet
+    C:\Users\labuser\AppData\Roaming\atomic\Local Storage\leveldb\CURRENT
+  05:03:27.493 read Electrum wallet
+    C:\Users\labuser\AppData\Roaming\Electrum\wallets\default_wallet
+
+Did it take your real data?
+  It opened your Telegram Desktop session, but it was frozen before it sent
+  anything: nothing left this PC. End it; you don't need to change anything.
+
+Reader
+  Process    msedge.exe (pid 5632)
+  Path       C:\Users\labuser\AppData\Local\Publishers\msedge.exe
+  Signature  unsigned
+  SHA-256    03180bea996c928a72172dee4c06353403b1c0178cfdc9f1b4c7512ad7cafc55
+
+Network at detection
+  tcp  → 45.67.57.203:443
+  tcp  → 1.1.1.1:443
+  + 3 local or listening
+
+Response
+  ✓ Freeze the process (and its children) so it can't upload
+    4 process(es) frozen
+  ✓ Block that program's internet access
+    C:\Users\labuser\AppData\Local\Publishers\msedge.exe
+  9181 ms after the read was logged
+
+ABA's report (aba autopsy), trimmed
+-----------------------------------
+Answer
+  It opened your Telegram Desktop session, but it was frozen before it sent
+  anything: nothing left this PC. End it; you don't need to change anything.
+  Your Telegram Desktop session: key_datas, D877F783D5D3EF8Cs, maps at
+  05:03:20, 54 ms before it opened the bait (the flight recorder saw it open
+  it).
+  Before it opened anything of yours, it sent about 922 bytes to 1.1.1.1:443
+  at 05:03:10; it sent about 11 KB to 45.67.57.203:443 at 05:03:10. That was
+  before it had your data.
+  From the moment it opened your data until it was frozen, neither it nor
+  anything it started sent anything over the network: ABA's network record was
+  running the whole time and missed nothing.
+  It's frozen and cut off from the network now, so nothing more can leave. End
+  it (aba kill 20261204-050323-bc20) and delete anything it left behind;
+  there's nothing else to do.
+  (ABA sees what this program and the programs it started send; not data it
+  may have handed to another program.)
+
+What it sent over the network
+  05:03:10 1.1.1.1 about 922 bytes, 2 connections pid 5632 - before it opened
+  anything of yours
+  05:03:10 45.67.57.203 about 11 KB, 2 connections pid 5632 - before it opened
+  anything of yours
+  Nothing left this PC once it could have had your data: ABA's network record
+  ran the whole time and saw no send by it or anything it started.
+
+Real data it opened
+  05:03:20 your Telegram Desktop session
+  C:\Users\labuser\AppData\Roaming\Telegram Desktop\tdata\key_datas (54 ms
+  before it opened the bait) pid 5632 - the flight recorder saw it open it
+  05:03:20 your Telegram Desktop session
+  C:\Users\labuser\AppData\Roaming\Telegram Desktop\tdata\D877F783D5D3EF8Cs
+  (47 ms before it opened the bait) pid 5632 - the flight recorder saw it open
+  it
+  05:03:20 your Telegram Desktop session
+  C:\Users\labuser\AppData\Roaming\Telegram
+  Desktop\tdata\D877F783D5D3EF8C\maps (41 ms before it opened the bait) pid
+  5632 - the flight recorder saw it open it
+
+What ABA did
+  Caught on Fri Dec 4 2026 at 05:03:23 (stopped 9181 ms after).
+  Done: Froze it and 3 process(es) it started
+  Done: Cut its internet

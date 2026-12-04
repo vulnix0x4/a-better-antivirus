@@ -1,0 +1,81 @@
+ABA's alert
+-----------
+ CRITICAL  Possible stealer: Setup.exe opened your bait
+Fri Dec 4 2026, 08:55:23  ·  alert 9a50
+Caught the moment it opened the bait (instant freeze). unsigned program
+running from a user-writable folder (C:\Users\labuser\Downloads): typical of
+stealers
+
+Baits touched
+  08:55:22.938 read extra profile inside your Chrome
+    C:\Users\labuser\AppData\Local\Google\Chrome\User Data\Profile 24\Login Data
+
+Did it take your real data?
+  It opened your Chrome, but it was frozen before it sent anything: nothing
+  left this PC. End it; you don't need to change anything.
+
+Reader
+  Process         Setup.exe (pid 1656)
+  Path            C:\Users\labuser\Downloads\Setup.exe
+  Signature       unsigned
+  SHA-256         c972fb2d70c69e331de9634e5ce5d39aa07541851b536ecd8867285d6cc0e10a
+
+Network at detection
+  tcp  → 2.25.147.152:443
+
+Response
+  ✓ Freeze the process (and its children) so it can't upload
+    1 process(es) frozen the moment it opened the bait
+  ✓ Block that program's internet access
+    C:\Users\labuser\Downloads\Setup.exe
+  832 ms after it opened the bait
+
+ABA's report (aba autopsy), trimmed
+-----------------------------------
+Answer
+  It opened your Chrome, but it was frozen before it sent anything: nothing
+  left this PC. End it; you don't need to change anything.
+  Your Chrome: Local State, Login Data, Web Data, Cookies at 08:55:18, 4.1 s
+  before it opened the bait (the flight recorder saw it open it).
+  Before it opened anything of yours, it connected to 2.24.128.29:443 at
+  08:49:29; it sent about 823 bytes to bsc-dataseed1.binance.org
+  (34.232.28.181:443) at 08:54:18; it sent about 117 bytes to 2.25.147.152:443
+  at 08:55:07. That was before it had your data.
+  From the moment it opened your data until it was frozen, neither it nor
+  anything it started sent anything over the network: ABA's network record was
+  running the whole time and missed nothing.
+  It's frozen and cut off from the network now, so nothing more can leave. End
+  it (aba kill 20261204-085523-9a50) and delete anything it left behind;
+  there's nothing else to do.
+  (ABA sees what this program and the programs it started send; not data it
+  may have handed to another program.)
+
+What it sent over the network
+  08:49:29 2.24.128.29 6 connections pid 1656 - before it opened anything of
+  yours
+  08:54:18 bsc-dataseed1.binance.org (34.232.28.181:443) about 823 bytes, 1
+  connection pid 1656 - before it opened anything of yours
+  08:55:07 2.25.147.152 about 117 bytes, 1 connection pid 1656 - before it
+  opened anything of yours
+  Nothing left this PC once it could have had your data: ABA's network record
+  ran the whole time and saw no send by it or anything it started.
+
+Real data it opened
+  08:55:18 your Chrome C:\Users\labuser\AppData\Local\Google\Chrome\User
+  Data\Local State (4.1 s before it opened the bait) pid 1656, 19 times - the
+  flight recorder saw it open it
+  08:55:22 your Chrome C:\Users\labuser\AppData\Local\Google\Chrome\User
+  Data\Default\Login Data (763 ms before it opened the bait) pid 1656, 3 times
+  - the flight recorder saw it open it
+  08:55:22 your Chrome C:\Users\labuser\AppData\Local\Google\Chrome\User
+  Data\Default\Web Data (568 ms before it opened the bait) pid 1656, 6 times -
+  the flight recorder saw it open it
+  08:55:22 your Chrome C:\Users\labuser\AppData\Local\Google\Chrome\User
+  Data\Default\Network\Cookies (256 ms before it opened the bait) pid 1656 -
+  the flight recorder saw it open it
+
+What ABA did
+  Caught on Fri Dec 4 2026 at 08:55:23, the moment it opened the bait (stopped
+  832 ms after).
+  Done: Froze it
+  Done: Cut its internet

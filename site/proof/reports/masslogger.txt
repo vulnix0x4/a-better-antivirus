@@ -1,0 +1,78 @@
+ABA's alert
+-----------
+ CRITICAL  Possible stealer: email.exe opened your bait
+Fri Dec 4 2026, 08:12:56  ·  alert 8a2f
+Caught the moment it opened the bait (instant freeze). unsigned program
+running from a user-writable folder (C:\Users\labuser\Downloads): typical of
+stealers
+
+Baits touched
+  08:12:55.075 read Brave browser profile
+    C:\Users\labuser\AppData\Local\BraveSoftware\Brave-Browser\User Data\Default\Login Data
+
+Did it take your real data?
+  It opened your Chrome and your Edge, but it was frozen before it sent
+  anything: nothing left this PC. End it; you don't need to change anything.
+
+Reader
+  Process    email.exe (pid 3860)
+  Path       C:\Users\labuser\Downloads\email.exe
+  Signature  unsigned
+  SHA-256    234c952fb4dbb6f86ad0986da9a9891de89c386da7108902f264817338f83a19
+
+Network at detection
+  tcp  → 193.122.6.168:80
+
+Response
+  ✓ Freeze the process (and its children) so it can't upload
+    1 process(es) frozen the moment it opened the bait
+  ✓ Block that program's internet access
+    C:\Users\labuser\Downloads\email.exe
+  1636 ms after it opened the bait
+
+ABA's report (aba autopsy), trimmed
+-----------------------------------
+Answer
+  It opened your Chrome and your Edge, but it was frozen before it sent
+  anything: nothing left this PC. End it; you don't need to change anything.
+  Your Chrome: Login Data at 08:12:54, 339 ms before it opened the bait (the
+  flight recorder saw it open it).
+  Your Edge: Login Data, Local State at 08:12:54, 165 ms before it opened the
+  bait (the flight recorder saw it open it).
+  Before it opened anything of yours, it sent about 278 bytes to
+  checkip.dyndns.org (193.122.6.168:80) at 08:12:48; it sent about 376 bytes
+  to reallyfreegeoip.org (104.21.67.152:443) at 08:12:53. That was before it
+  had your data.
+  From the moment it opened your data until it was frozen, neither it nor
+  anything it started sent anything over the network: ABA's network record was
+  running the whole time and missed nothing.
+  It's frozen and cut off from the network now, so nothing more can leave. End
+  it (aba kill 20261204-081256-8a2f) and delete anything it left behind;
+  there's nothing else to do.
+  (ABA sees what this program and the programs it started send; not data it
+  may have handed to another program.)
+
+What it sent over the network
+  08:12:48 checkip.dyndns.org (193.122.6.168:80) about 278 bytes, 1 connection
+  pid 3860 - before it opened anything of yours
+  08:12:53 reallyfreegeoip.org (104.21.67.152:443) about 376 bytes, 1
+  connection pid 3860 - before it opened anything of yours
+  Nothing left this PC once it could have had your data: ABA's network record
+  ran the whole time and saw no send by it or anything it started.
+
+Real data it opened
+  08:12:54 your Chrome C:\Users\labuser\AppData\Local\Google\Chrome\User
+  Data\Default\Login Data (339 ms before it opened the bait) pid 3860 - the
+  flight recorder saw it open it
+  08:12:54 your Edge C:\Users\labuser\AppData\Local\Microsoft\Edge\User
+  Data\Default\Login Data (165 ms before it opened the bait) pid 3860 - the
+  flight recorder saw it open it
+  08:12:54 your Edge C:\Users\labuser\AppData\Local\Microsoft\Edge\User
+  Data\Local State (93 ms before it opened the bait) pid 3860 - the flight
+  recorder saw it open it
+
+What ABA did
+  Caught on Fri Dec 4 2026 at 08:12:56, the moment it opened the bait (stopped
+  1636 ms after).
+  Done: Froze it
+  Done: Cut its internet

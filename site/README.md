@@ -16,6 +16,7 @@ itself; only `app/` is built (see below).
 | `og.jpg` | The link-preview picture (1280 x 640). |
 | `404.html` | Shown for addresses that don't exist. |
 | `what-is-an-infostealer/`, `check-for-infostealers/`, `canary-files/`, `aba-vs-antivirus/` | The guides: longer pages on infostealers, in English only. Written by hand (below). |
+| `proof/` | The test results: ABA against real infostealer samples, English only. Its results are **made** from `proof/results.json` (below). |
 | `robots.txt` | Lets every search engine and AI crawler in (the AI ones by name), keeps them out of `app/`, points at the sitemap. |
 | `sitemap.xml` | Every page, with its languages and the day it last changed. **Made, don't edit.** |
 | `llms.txt` | A plain description of ABA for AI assistants ([llmstxt.org](https://llmstxt.org)). Written by hand, plain ASCII. |
@@ -30,7 +31,8 @@ itself; only `app/` is built (see below).
    then one line on NetShield.
 3. **See it catch a stealer.** A made-up stealer ("NitroGen-Free.exe", a fake free-Nitro program) opens the
    Discord login bait and is frozen; visitors can kill it and read the report. Labelled "Simulation ·
-   made-up data". Then the real video (a real stealer, frozen in 158 ms).
+   made-up data". Then the real video (a real stealer, frozen in 158 ms), and a link to the test results
+   (`proof/`).
 4. **Install.** Windows first, macOS and Linux beside it.
 5. **FAQ.** Short answers; the honest limits link to the README's full list. The questions are the ones people
    type into a search box or an AI chat ("What is an infostealer?", "Does it catch Discord token stealers…?").
@@ -66,6 +68,23 @@ script. `js/site.js` loads it into a frame only when the demo comes near the scr
 Save-Data until the button is pressed), draws it at the app's own size (1440 x 900) scaled to fit, and
 keeps its 3D scene moving only while it's on screen. The demo must never set `overscroll-behavior` on its page: that stops the
 wheel and swipes over the frame from scrolling the site. Until it's ready, `media/app-home-*.webp` stands in.
+
+## The test results (`proof/`)
+
+`proof/index.html` shows ABA run against real samples of infostealer families, one section per family. The
+results table and the family sections are made by `scripts/sitei18n` (`proof.go`) from `proof/results.json`
+and ABA's reports in `proof/reports/`; the rest of the page is written by hand. After a new test run, change
+the numbers in `results.json` (and the reports and the app pictures in `proof/media/`), then run
+`go run ./scripts/sitei18n`. The test fails while the page is out of date or breaks one of these rules:
+
+- Every row says **"frozen before it sent anything"**, never "before it read anything": several stealers read
+  real-looking files before they reached a bait.
+- Samples whose servers were dead, or that did nothing, aren't on the page at all.
+- A sample is linked by its MalwareBazaar page (`https://bazaar.abuse.ch/sample/<sha256>/`), never as a file.
+- The times are shown as measured, and the page says where: so far on an emulated test PC (many times slower
+  than a real one). Never put scaled or estimated numbers in `results.json`.
+- Nothing from the lab's own network or the machine it ran on (no private addresses, names, accounts). The
+  app pictures are cropped to the app's window.
 
 ## Other languages
 

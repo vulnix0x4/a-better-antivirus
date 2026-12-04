@@ -1,38 +1,42 @@
 {
  "aba-vs-antivirus/index.html": {
-  "sha256": "5c505dff2346642c95c88e3c7768e40f3e2e62b65be60274cc3af7e504dc8754",
-  "date": "2026-12-03"
+  "sha256": "fb9dd0d54ebcade68dbf0740390009834d83097966529004222349181d033a5c",
+  "date": "2026-12-04"
  },
  "canary-files/index.html": {
-  "sha256": "bb16df8b0045640c2b90e70fd1325fb7df04128a0573eda6c9c1b88e592b1580",
-  "date": "2026-12-03"
+  "sha256": "e76b2a1533433ede03027a7d887cfbe7ab91ad02dd6e0ce9ccf7867666e7e8bd",
+  "date": "2026-12-04"
  },
  "check-for-infostealers/index.html": {
-  "sha256": "a96cdb6e4c7d141aec506958139126cb39422928186629d983ff4863d74a3deb",
-  "date": "2026-12-03"
+  "sha256": "1c970548faf6b864616c6be157a964e1c7d9ba213b22c69d5b682b07fa7e0201",
+  "date": "2026-12-04"
  },
  "de/index.html": {
-  "sha256": "6b73bf214bc81ac35a42ec2c2c36cc311107ec5c35272e68ca65728d95213d06",
-  "date": "2026-12-03"
+  "sha256": "edf9f2f3bc532f7ac8fee8e04a1b0a32f55226ebff5a64fde24bdc35b3857b81",
+  "date": "2026-12-04"
  },
  "es/index.html": {
-  "sha256": "becd53c097c639297b9750dde13e09080b5b6c44240f42c514d2cbbde2734f1a",
-  "date": "2026-12-03"
+  "sha256": "5349485349e327ad35666efbd6c344f11ac697149aaca84cb1ae9bd0e0c63555",
+  "date": "2026-12-04"
  },
  "fr/index.html": {
-  "sha256": "fa9b4e3f5088bfbfa8edd9e88b33d97fd4e955afeb94c6dae2f83ca2406830f8",
-  "date": "2026-12-03"
+  "sha256": "d9b5e22a5a84e58b018b17f4f295b20ffb0af0aa2cad9a2fefc4e5b877eecf1f",
+  "date": "2026-12-04"
  },
  "index.html": {
-  "sha256": "7e4b57c27758e902235013c891fdbb262c07c27f2368d2ede158ce32380b8251",
-  "date": "2026-12-03"
+  "sha256": "7983f0193a11f3a4bb5cee8af40c6f8a5ae0d4da6d44209ebdf1c78756d1eefd",
+  "date": "2026-12-04"
+ },
+ "proof/index.html": {
+  "sha256": "b3d0cd6b271cb5283c8dd2a5f98889cc20924125386221df552be05d81d33416",
+  "date": "2026-12-04"
  },
  "pt-br/index.html": {
-  "sha256": "4887655959fcc1c56ece6eb8e2a16d0e39fdf564a8691b6f018c40c120480622",
-  "date": "2026-12-03"
+  "sha256": "0c36af22777c2bd449214db047c130b18badf57bd8e15622cb74f566be8ea4a3",
+  "date": "2026-12-04"
  },
  "what-is-an-infostealer/index.html": {
-  "sha256": "d8dfe3cd63cabfe2d10700d3b7e7206ce4322dadd4d16b8a07b76b691f5f8d13",
-  "date": "2026-12-03"
+  "sha256": "c53e26b3d9f1441b94eb54be4ec9e1553906bdf79fc11edf4e27cdb787a2442e",
+  "date": "2026-12-04"
  }
 }

@@ -1,0 +1,149 @@
+{
+ "about": "The results on https://abetterantivirus.com/proof/: one row per infostealer family. scripts/sitei18n writes the page's results table and family sections from this file and from reports/ (go run ./scripts/sitei18n). To change a number after a new run, change it here and run it again. Times were measured on an emulated test PC (see the page); never put scaled or estimated numbers here.",
+ "rows": [
+  {
+   "id": "agent-tesla",
+   "family": "Agent Tesla",
+   "sha256": "210fb148c9352883600ce03037db5bb1a5616d07d6baea29452fb2a3a3e906d7",
+   "result": "frozen before it sent anything",
+   "freeze_s": "0.79",
+   "frozen_by_s": "1.4",
+   "caught_by": "instant freeze",
+   "sent_after_data_bytes": 0,
+   "read_before": "Nothing real. The first file it opened was ABA's Opera profile bait.",
+   "story": [
+    "Ran from the Downloads folder as `Invoice.exe`, as a normal user. It asked ip-api.com where the PC was (80 bytes), then went for saved browser passwords. The first file it opened was ABA's Opera profile bait, and it was frozen there. Its way of sending (this family uses email, FTP or Telegram) was never used."
+   ],
+   "aba": "v0.12.0",
+   "os": "Windows 11 Pro 24H2 x64 (emulated)",
+   "date": "2026-12-04",
+   "screenshot": "media/agent-tesla.webp",
+   "screenshot_alt": "The ABA app after the catch: “Frozen. Invoice.exe opened your Opera profile bait. ABA froze it 0.79 s later and cut its internet.” Its timeline: sent 80 bytes to ip-api.com at −0.45 s, opened the Opera profile bait at 0, frozen at +1.4 s.",
+   "reports": [
+    {"file": "reports/agent-tesla.txt", "label": "ABA's report"}
+   ]
+  },
+  {
+   "id": "arechclient2",
+   "family": "Arechclient2",
+   "aka": "SectopRAT",
+   "sha256": "c972fb2d70c69e331de9634e5ce5d39aa07541851b536ecd8867285d6cc0e10a",
+   "result": "frozen before it sent anything",
+   "freeze_s": "0.83",
+   "frozen_by_s": "1.4",
+   "caught_by": "instant freeze",
+   "sent_after_data_bytes": 0,
+   "read_before": "The test PC's Chrome data: Local State (the key), Login Data, Web Data and Cookies, from 4.1 s before the bait. Fake data, no real accounts.",
+   "story": [
+    "Ran from the Downloads folder as `Setup.exe`, as a normal user. It found its server's address through a public blockchain node (bsc-dataseed1.binance.org) and checked in (about 0.9 KB). Then it started a hidden Chrome, ran its own code inside it to get Chrome's key, read the Chrome profile, and opened ABA's extra Chrome profile bait. It was frozen there."
+   ],
+   "aba": "v0.12.0",
+   "os": "Windows 11 Pro 24H2 x64 (emulated)",
+   "date": "2026-12-04",
+   "screenshot": "media/arechclient2.webp",
+   "screenshot_alt": "The ABA app after the catch: “Frozen. Setup.exe opened your Chrome passwords bait. ABA froze it 0.83 s later and cut its internet.” Its timeline: read the Chrome key at −4.1 s, opened the Chrome passwords bait at 0, frozen at +1.4 s.",
+   "reports": [
+    {"file": "reports/arechclient2.txt", "label": "ABA's report"}
+   ]
+  },
+  {
+   "id": "masslogger",
+   "family": "MassLogger",
+   "sha256": "234c952fb4dbb6f86ad0986da9a9891de89c386da7108902f264817338f83a19",
+   "result": "frozen before it sent anything",
+   "freeze_s": "1.64",
+   "frozen_by_s": "2.4",
+   "caught_by": "instant freeze",
+   "sent_after_data_bytes": 0,
+   "read_before": "The test PC's saved passwords in Chrome and Edge (Login Data, and Edge's Local State), from 0.34 s before the bait. Fake data, no real accounts.",
+   "story": [
+    "Ran from the Downloads folder as `email.exe`, as a normal user. After 40 s it started itself again and looked up the PC's public address (checkip.dyndns.org) and location (reallyfreegeoip.org), under 0.7 KB together. Then it read Chrome's and Edge's saved passwords and opened ABA's Brave profile bait. It was frozen there. Its way of sending (this family uses email, FTP or Telegram) was never used."
+   ],
+   "aba": "v0.12.0",
+   "os": "Windows 11 Pro 24H2 x64 (emulated)",
+   "date": "2026-12-04",
+   "screenshot": "media/masslogger.webp",
+   "screenshot_alt": "The ABA app after the catch: “Frozen. email.exe opened your Brave profile bait. ABA froze it 1.6 s later and cut its internet.” Its timeline: read Chrome saved passwords at −0.34 s, Edge saved passwords at −0.17 s, opened the Brave profile bait at 0, frozen at +2.4 s.",
+   "reports": [
+    {"file": "reports/masslogger.txt", "label": "ABA's report"}
+   ]
+  },
+  {
+   "id": "phemedrone",
+   "family": "Phemedrone",
+   "sha256": "de04fead48952f3f622a1266fcbf3992991976c3b11ef606a9a0a77f1c5502db",
+   "result": "frozen before it sent anything",
+   "freeze_s": "0.73",
+   "frozen_by_s": "1.3",
+   "caught_by": "instant freeze",
+   "sent_after_data_bytes": 0,
+   "read_before": "The list of Wi-Fi networks, the Discord token store, the Telegram Desktop session and FileZilla's saved servers. Fake data in the real places.",
+   "story": [
+    "Ran from the Downloads folder as `Setup.exe`, as a normal user. It listed the PC's Wi-Fi networks (`netsh wlan show profiles`), opened the Discord token store, the Telegram Desktop session and FileZilla's saved servers, then ABA's password list on the Desktop. It was frozen there. It made no network connection at all: this family sends everything in one upload at the end, which never came."
+   ],
+   "aba": "v0.12.0",
+   "os": "Windows 11 Pro 24H2 x64 (emulated)",
+   "date": "2026-12-04",
+   "screenshot": "media/phemedrone.webp",
+   "screenshot_alt": "The ABA app after the catch: “Frozen. Setup.exe opened your Password list bait. ABA froze it 0.73 s later and cut its internet.” Its timeline: read the Discord token store at −2.4 s, the Telegram Desktop session at −0.19 s, opened the password list bait at 0, frozen at +1.3 s.",
+   "reports": [
+    {"file": "reports/phemedrone.txt", "label": "ABA's report"}
+   ]
+  },
+  {
+   "id": "remus",
+   "family": "Remus",
+   "sha256": "ad247b3100f76bb0151c215ad5126d0983a6279c45713600004e921281d708fa",
+   "result": "frozen before it sent anything",
+   "freeze_s": "1.00",
+   "frozen_by_s": "1.6",
+   "caught_by": "instant freeze",
+   "sent_after_data_bytes": 0,
+   "read_before": "Nothing real. The first file it opened was ABA's Atomic wallet bait.",
+   "story": [
+    "Ran from the Downloads folder as `Setup.exe`, as a normal user. After about 23 s it checked in with its server (s0ap.wiki, about 2.8 KB), then opened ABA's Atomic wallet bait first. It was frozen there."
+   ],
+   "aba": "v0.12.0",
+   "os": "Windows 11 Pro 24H2 x64 (emulated)",
+   "date": "2026-12-04",
+   "screenshot": "media/remus.webp",
+   "screenshot_alt": "The ABA app after the catch: “Frozen. Setup.exe opened your Atomic wallet bait. ABA froze it 1 s later and cut its internet.” Its timeline: sent 2.7 KB to s0ap.wiki at −1.6 s, opened the Atomic wallet bait at 0, frozen at +1.6 s.",
+   "reports": [
+    {"file": "reports/remus.txt", "label": "ABA's report"}
+   ]
+  },
+  {
+   "id": "salat",
+   "family": "Salat",
+   "sha256": "03180bea996c928a72172dee4c06353403b1c0178cfdc9f1b4c7512ad7cafc55",
+   "result": "frozen before it sent anything",
+   "freeze_s": "1.03",
+   "frozen_by_s": "1.8",
+   "caught_by": "instant freeze",
+   "sent_after_data_bytes": 0,
+   "read_before": "The Telegram Desktop session, 25 ms before the bait. Fake data in the real place.",
+   "story": [
+    "Ran from the Downloads folder as `Discord.exe`. It asked for administrator rights and got them without a prompt (the lab's setting, see How we tested). It wrote four copies of itself under AppData and Temp, and started one of them as a Windows service under the SYSTEM account, 0.6 s before its first file read. Then it opened the Telegram Desktop session and ABA's Electrum wallet bait, and was frozen there."
+   ],
+   "second": {
+    "title": "Its second process",
+    "alert_s": "9.2",
+    "frozen_s": "15.6",
+    "text": [
+     "The copy running as a service (`AppData\\Local\\Publishers\\msedge.exe`) went on by itself. First it checked in with its server (fsbrf.org) and sent handshake packets the server never answered. Only then did it open the Telegram Desktop session and ABA's Exodus, Atomic and Electrum wallet baits.",
+     "ABA caught it through its backup path, Windows' file auditing, which is slower than instant freeze: the alert came 9.2 s after this copy's first bait open, and it was frozen, with 3 programs it had started, 15.6 s after it.",
+     "It sent nothing after it had read anything. Counted from the first process's bait open instead, the capture shows about 12 KB from this copy: that check-in and those handshake packets, all before the copy read anything."
+    ]
+   },
+   "aba": "v0.12.0",
+   "os": "Windows 11 Pro 24H2 x64 (emulated)",
+   "date": "2026-12-04",
+   "screenshot": "media/salat.webp",
+   "screenshot_alt": "The ABA app after the catch of the first process: “Frozen. Discord.exe opened your Electrum wallet bait. ABA froze it 1 s later and cut its internet.” Its timeline: sent 461 bytes to 1.1.1.1 at −12.2 s, read the Telegram Desktop session at −0.03 s, opened the Electrum wallet bait at 0, frozen at +1.8 s.",
+   "reports": [
+    {"file": "reports/salat-1.txt", "label": "ABA's report, first process"},
+    {"file": "reports/salat-2.txt", "label": "ABA's report, second process"}
+   ]
+  }
+ ]
+}
