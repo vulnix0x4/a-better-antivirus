@@ -35,7 +35,7 @@ export function createHome(app) {
   const activity = enter(h('div.panel.h-activity', h('div.ph', actTitle, h('div.ph-r', chart.legend, histLink)), recent, chart.el), 'up', .95);
 
   const play = h('button.play', { type: 'button', 'aria-label': t('test.run'), on: { click: () => app.runTest() } }, line('play'));
-  // The safe test: a panel in line with the two above it, picked out in amber as the thing to try.
+  // The safe test: a panel in line with the two above it (the website demo picks it out in amber: site-demo.mjs).
   const test = enter(h('div.panel.h-test', h('div.tl-top', tile('snow', COLORS.ice, '', { live: true })),
     h('strong', t('test.run')), h('p', t('home.testText')), play), 'right', .95);
 

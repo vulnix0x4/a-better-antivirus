@@ -9,7 +9,8 @@
 //     needs no import map and so no inline script for the site's CSP to allow;
 //   - demo.js stands in for what Wails injects (the mock bridge), plus a few
 //     lines for the website (see DEMO_EXTRA);
-//   - demo.css hides what makes no sense on a web page (the window buttons).
+//   - demo.css hides what makes no sense on a web page (the window buttons),
+//     and picks out the safe test in amber so visitors try it (the app doesn't).
 // Run it again after changing the app's page; commit what it writes.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -48,6 +49,10 @@ fs.writeFileSync(path.join(OUT, 'style.css'), (await esbuild.transform(css, { lo
 fs.writeFileSync(path.join(OUT, 'demo.css'), [
   '/* The website demo: no window buttons. (No overscroll-behavior: the page must scroll through the frame.) */',
   '#wc{display:none!important}',
+  '/* The safe test picked out in amber, so visitors see what to try. Only here: in the app it is a plain panel. */',
+  '.h-test{background:linear-gradient(160deg,rgb(var(--c255-207-102)/.13),rgb(var(--c255-207-102)/.03) 45%,rgb(var(--c20-24-22)/.7));',
+  '  box-shadow:inset 0 0 0 1px rgb(var(--c255-207-102)/.42),inset 0 1px 0 rgb(var(--c255-207-102)/.3),0 0 34px -8px rgb(var(--c255-207-102)/.32),0 22px 40px -20px rgb(var(--sh)/var(--sha))}',
+  '.h-test .play{color:#2b1e00;background:linear-gradient(160deg,#fff1c8,var(--amber) 55%,#e0a93a);box-shadow:inset 0 1px 0 #fff8e0,0 14px 26px -6px rgba(255,207,102,.6)}',
   '',
 ].join('\n'));
 

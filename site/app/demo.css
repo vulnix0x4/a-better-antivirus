@@ -1,2 +1,6 @@
 /* The website demo: no window buttons. (No overscroll-behavior: the page must scroll through the frame.) */
 #wc{display:none!important}
+/* The safe test picked out in amber, so visitors see what to try. Only here: in the app it is a plain panel. */
+.h-test{background:linear-gradient(160deg,rgb(var(--c255-207-102)/.13),rgb(var(--c255-207-102)/.03) 45%,rgb(var(--c20-24-22)/.7));
+  box-shadow:inset 0 0 0 1px rgb(var(--c255-207-102)/.42),inset 0 1px 0 rgb(var(--c255-207-102)/.3),0 0 34px -8px rgb(var(--c255-207-102)/.32),0 22px 40px -20px rgb(var(--sh)/var(--sha))}
+.h-test .play{color:#2b1e00;background:linear-gradient(160deg,#fff1c8,var(--amber) 55%,#e0a93a);box-shadow:inset 0 1px 0 #fff8e0,0 14px 26px -6px rgba(255,207,102,.6)}
