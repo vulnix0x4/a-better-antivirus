@@ -8,6 +8,13 @@ on:
     branches: [main]
   pull_request:
 
+# A newer push to the same pull request replaces its runs: GitHub's free plan
+# runs 20 jobs at once, and one push of every workflow is about 40. Runs on
+# main are each kept (grouped by commit): the release lock needs them.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
