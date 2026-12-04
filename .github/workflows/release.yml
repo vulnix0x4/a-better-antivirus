@@ -21,7 +21,27 @@ env:
 # then a pushed tag alone can't sign anything, someone has to approve the run
 # (docs/release-security.md).
 jobs:
+  # The release lock: nothing is built, signed or published until every check
+  # on this commit has passed (scripts/release-gate.sh), the update-and-
+  # normal-use runs on every Windows version included. Checks still running
+  # are waited for.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Every check on this commit passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release-gate.sh "${GITHUB_SHA}"
+
   release:
+    needs: gate
     runs-on: windows-latest
     # The "release" environment holds what Windows code signing needs (see
     # docs/windows-signing.md). Only jobs in it can sign: that is what Azure
