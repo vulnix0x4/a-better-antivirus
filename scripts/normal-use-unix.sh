@@ -39,7 +39,7 @@ fail() {
   printf '\n---- service.log ----\n'; sudo tail -n 150 "$DATA/service.log" 2>/dev/null || true
   for f in "${LOGS:-/nonexistent}"/*.log; do [ -s "$f" ] && { printf '\n---- %s ----\n' "$(basename "$f")"; tail -n 40 "$f"; }; done
   ps -axo pid,stat,args 2>/dev/null | grep -i -E 'chrome|firefox|safari|xvfb' | grep -v grep | cut -c1-160 | head -20
-  ls -la "$HOME/.mozilla" "$HOME/.config/mozilla" "$HOME/snap/firefox" 2>&1 | head -20
+  ls -laR "$HOME/.mozilla" "$HOME/.config/mozilla" "$HOME/snap/firefox" 2>&1 | head -40
   command -v firefox && ls -la "$(command -v firefox)"
   exit 1
 }
@@ -54,9 +54,9 @@ installed_aba() { readlink -f "$(command -v aba)" 2>/dev/null || python3 -c 'imp
 sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
 # (Newer Firefox on Linux keeps new profiles in ~/.config/mozilla.)
 firefox_dirs() { if [ "$OS" = Darwin ]; then echo "$HOME/Library/Application Support/Firefox"; else echo "$HOME/.mozilla/firefox"; echo "$HOME/.config/mozilla/firefox"; echo "$HOME/snap/firefox/common/.mozilla/firefox"; fi; }
-# A profile Firefox made: its profiles.ini, or (newer Firefox on Linux, which
-# writes that later) a profile folder with its times.json.
-firefox_profile() { firefox_dirs | while read -r d; do { [ -e "$d/profiles.ini" ] || [ -n "$(find "$d" -maxdepth 3 -name times.json 2>/dev/null | head -n1)" ]; } && echo yes; done | grep -q yes; }
+# Firefox made its folder and is running. (Not a particular file in it:
+# where newer versions put which file keeps changing.)
+firefox_profile() { pgrep -f -i firefox >/dev/null && firefox_dirs | while read -r d; do [ -n "$(ls -A "$d" 2>/dev/null)" ] && echo yes; done | grep -q yes; }
 
 # Programs are started the way a person starts them: on a Mac through
 # LaunchServices (`open`), on Linux on a virtual screen, detached from this
@@ -126,7 +126,7 @@ else
 fi
 [ $HAS_FF = 1 ] && ok "Firefox is here" || warn "no Firefox on this machine: its first start isn't tested here"
 firefox_dirs | while read -r d; do rm -rf "$d"; done
-firefox_profile && fail "Firefox still has a profile" || ok "Firefox has never been started here (its first start comes with ABA on)"
+firefox_dirs | while read -r d; do [ -e "$d" ] && echo y; done | grep -q y && fail "Firefox still has a profile" || ok "Firefox has never been started here (its first start comes with ABA on)"
 # Chrome is used once before ABA arrives, so ABA plants its fake profile in it
 # and Firefox's first start finds a profile to offer an import from.
 [ $HAS_CHROME = 1 ] && start_app chrome https://example.com/
