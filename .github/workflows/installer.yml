@@ -65,6 +65,7 @@ jobs:
           name: installer
           path: |
             dist/installer/ABA-Setup.exe
+            dist/installer/bin/*.exe
             dist/installer-older/ABA-Setup.exe
             dist/SHA256SUMS.txt
           if-no-files-found: error
@@ -104,15 +105,50 @@ jobs:
           -Sums artifacts/SHA256SUMS.txt
           -Arch ${{ matrix.arch }}
 
-  # Normal use with ABA on, on a throwaway Windows machine: the last release
-  # is installed and this build goes over it (an update), then Chrome, Edge,
-  # Firefox's very first start, File Explorer and git are used the way a
-  # person uses them. Nothing may be frozen or flagged (installer/normal-use.ps1).
+  # An older ABA updated to this build, then the PC used normally, on every
+  # kind of Windows GitHub has (installer/normal-use.ps1): nothing may be
+  # frozen or flagged. Windows Server 2022 stands in for Windows 10 (GitHub
+  # has no Windows 10 machines). The release lock (scripts/release-gate.sh)
+  # won't publish a version any of these failed on.
   normal-use:
-    name: Update from the last release, then normal use (amd64)
+    name: ${{ matrix.name }}
     needs: build
-    runs-on: windows-latest
-    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: "Normal use: Windows 11 (Server 2025), Setup over the last release, with apps"
+            os: windows-latest
+            arch: amd64
+            from: latest
+            how: setup
+            apps: true
+          - name: "Normal use: Windows 11 (Server 2025), ABA's own update from the last release"
+            os: windows-latest
+            arch: amd64
+            from: latest
+            how: auto
+            apps: false
+          - name: "Normal use: Windows 10 stand-in (Server 2022), Setup over v0.11.2, with apps"
+            os: windows-2022
+            arch: amd64
+            from: v0.11.2
+            how: setup
+            apps: true
+          - name: "Normal use: Windows on Arm, Setup over the last release"
+            os: windows-11-arm
+            arch: arm64
+            from: latest
+            how: setup
+            apps: false
+          - name: "Normal use: Windows 11 (Server 2025), Setup over v0.10.2 (skipped updates)"
+            os: windows-latest
+            arch: amd64
+            from: v0.10.2
+            how: setup
+            apps: false
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -122,12 +158,15 @@ jobs:
         with:
           name: installer
           path: artifacts
-      - name: Get the last release's installer
+      - name: Get the older release's installer
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download --repo $env:GITHUB_REPOSITORY --pattern ABA-Setup.exe --dir prev
+          $tag = '${{ matrix.from }}'
+          if ($tag -eq 'latest') { $tag = gh release view --repo $env:GITHUB_REPOSITORY --json tagName -q .tagName }
+          Write-Host "Updating from $tag"
+          gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern ABA-Setup.exe --dir prev
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           go build -o medium.exe ./scripts/medium
       - name: Update, then use the PC normally
@@ -137,7 +176,12 @@ jobs:
           -Setup artifacts/installer/ABA-Setup.exe
           -Sums artifacts/SHA256SUMS.txt
           -PrevSetup prev/ABA-Setup.exe
+          -How ${{ matrix.how }}
+          -Bin artifacts/installer/bin
+          -Pools internal/minertrap/miner-pools.txt
           -Medium ./medium.exe
+          -Arch ${{ matrix.arch }}
+          ${{ matrix.apps && '-Apps' || '' }}
 
   # The code-signing steps of a release, with a throwaway certificate in place
   # of the real one (scripts/setup-windows-signing.ps1 -Mode test), so they are
