@@ -8,7 +8,8 @@ real publisher name instead of "Unknown publisher".
 
 > [!NOTE]
 > **Signing is switched off.** Releases are signed only when the repository variable `ABA_CODE_SIGNING` is `on`
-> (`gh variable set ABA_CODE_SIGNING --body on`), for Windows and macOS both.
+> (`gh variable set ABA_CODE_SIGNING --body on`). That switch is for Windows only: the macOS files have a switch of
+> their own, `ABA_MACOS_SIGNING`, and stay unsigned unless it is `on` too.
 
 Unless the steps below are done and `ABA_CODE_SIGNING` is `on`, releases are built unsigned. Nothing breaks either
 way.
