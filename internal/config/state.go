@@ -4,9 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/vulnix0x4/a-better-antivirus/internal/paths"
@@ -294,9 +297,39 @@ func NewState() *State {
 }
 
 // LoadState reads state without locking (safe: writes are atomic renames).
+// A state file that isn't JSON at all (before v0.12.0 a power cut could
+// leave it full of zeros: issue #139) is read from the backup copy
+// UpdateState keeps, or as a fresh state when there's none: the service
+// starts and Setup repairs, instead of both stopping at "parse state" for
+// good. (UpdateState then moves the damaged file aside: see recoverState.)
 func LoadState() (*State, error) {
-	b, err := os.ReadFile(paths.StateFile())
-	if errors.Is(err, os.ErrNotExist) {
+	s, _, err := loadState()
+	return s, err
+}
+
+// loadState is LoadState, plus what was wrong with the state file if it
+// had to be recovered ("" when it was fine).
+func loadState() (*State, string, error) {
+	return loadStateAt(paths.StateFile(), stateBackup())
+}
+
+func loadStateAt(main, backup string) (*State, string, error) {
+	s, err := readState(main, true)
+	if err == nil || !damaged(err) {
+		return s, "", err
+	}
+	why := err.Error()
+	if b, berr := readState(backup, false); berr == nil {
+		return b, why + "; read the backup copy instead", nil
+	}
+	return NewState(), why + "; no usable backup copy, started fresh", nil
+}
+
+// readState reads one state file; missingOK: a file that isn't there is a
+// fresh state (the main file before the first save).
+func readState(path string, missingOK bool) (*State, error) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) && missingOK {
 		return NewState(), nil
 	}
 	if err != nil {
@@ -313,6 +346,51 @@ func LoadState() (*State, error) {
 		s.DialCache = map[string][]string{}
 	}
 	return s, nil
+}
+
+// damaged: the state file isn't JSON at all (zeros, cut short, empty). A
+// file that is JSON but doesn't fit (written by a newer ABA) isn't damaged
+// and is never replaced.
+func damaged(err error) bool {
+	var syn *json.SyntaxError
+	return errors.As(err, &syn) || errors.Is(err, io.ErrUnexpectedEOF) || strings.Contains(err.Error(), "unexpected end of JSON input")
+}
+
+func stateBackup() string { return paths.StateFile() + ".bak" }
+
+// StateRecovered, if set, is told when a damaged state file was recovered
+// (the service logs it).
+var StateRecovered func(why string)
+
+// recoverState moves a damaged state file aside (kept, next to it, for a
+// bug report) so the fresh or backed-up state can be saved in its place.
+func recoverState(why string) {
+	p := paths.StateFile()
+	os.Rename(p, p+".damaged-"+time.Now().UTC().Format("20060102-150405"))
+	if StateRecovered != nil {
+		StateRecovered(why)
+	}
+}
+
+// backupEvery: how often UpdateState refreshes the backup copy of the state
+// (and whenever the baits change), so a damaged file costs little.
+const backupEvery = 10 * time.Minute
+
+var lastBackup struct {
+	sync.Mutex
+	at    time.Time
+	baits int
+}
+
+func backupState(s *State) {
+	lastBackup.Lock()
+	defer lastBackup.Unlock()
+	if time.Since(lastBackup.at) < backupEvery && len(s.Baits) == lastBackup.baits {
+		return
+	}
+	if writeJSONAtomic(stateBackup(), s) == nil {
+		lastBackup.at, lastBackup.baits = time.Now(), len(s.Baits)
+	}
 }
 
 // UpdateState runs fn on the current state under a machine-wide lock (shared
@@ -342,14 +420,21 @@ func UpdateState(fn func(*State) error) error {
 			SlowLock(d, fmt.Sprintf("%s:%d", filepath.Base(file), line))
 		}
 	}()
-	s, err := LoadState()
+	s, why, err := loadState()
 	if err != nil {
 		return err
+	}
+	if why != "" {
+		recoverState(why)
 	}
 	if err := fn(s); err != nil {
 		return err
 	}
-	return writeJSONAtomic(paths.StateFile(), s)
+	if err := writeJSONAtomic(paths.StateFile(), s); err != nil {
+		return err
+	}
+	backupState(s)
+	return nil
 }
 
 func (s *State) IsFrozen(alertID string) bool {

@@ -107,6 +107,9 @@ func newServer(echo bool) *server {
 	config.SlowLock = func(d time.Duration, caller string) {
 		s.log.Printf("state lock held %v by %s", d.Round(time.Millisecond), caller)
 	}
+	config.StateRecovered = func(why string) {
+		s.log.Printf("ABA's state file was damaged and has been recovered (%s); the damaged file is kept next to it", why)
+	}
 	return s
 }
 

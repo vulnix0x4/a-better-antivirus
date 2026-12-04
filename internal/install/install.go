@@ -1114,6 +1114,14 @@ func UninstallSteps(purge bool) []Step {
 				paths.AppWelcomedFile(), paths.TourFile(), paths.WhatsNewFile()} { // (a new install has its welcome tour again)
 				os.Remove(f)
 			}
+			// The state's backup copy, and any damaged state file set aside
+			// (see config.LoadState).
+			os.Remove(paths.StateFile() + ".bak")
+			if old, _ := filepath.Glob(paths.StateFile() + ".damaged-*"); len(old) > 0 {
+				for _, f := range old {
+					os.Remove(f)
+				}
+			}
 			return "kept alert history in " + paths.DataDir(), nil
 		}},
 	}...)
