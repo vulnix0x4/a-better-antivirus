@@ -546,8 +546,13 @@ func TestFrozenProcessCannotBeMovedOutThroughSystemd(t *testing.T) {
 	if len(esc) != 1 || esc[0] != pid {
 		t.Fatalf("Escaped() = %v, want [%d]", esc, pid)
 	}
+	// The cgroup freezer stops a process asynchronously: a tick already on
+	// its way can still land just after Escaped() returns. Let it, then
+	// count.
+	waitFor(3*time.Second, func() bool { return procinfo.Frozen(pid) })
+	time.Sleep(200 * time.Millisecond)
 	a := read(counter)
-	time.Sleep(300 * time.Millisecond)
+	time.Sleep(500 * time.Millisecond)
 	if !procinfo.Frozen(pid) || a != read(counter) {
 		t.Fatalf("the escaped process should be frozen again (cgroup %s)", readCgroup(pid))
 	}
