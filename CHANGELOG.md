@@ -13,6 +13,12 @@
   the browsers. A stealer hiding inside a real browser takes those too, so it's still caught; only the passwords
   and form data it reads first don't count any more.
 
+**NetShield uses far less memory**
+
+- The block lists are read from disk a little at a time, never whole: the check the service makes every minute
+  no longer churns through tens of MB, and an update builds the new set in 19 MB instead of 51 MB (default lists,
+  two million names). Blocking works the same and is just as fast.
+
 ## v0.12.0
 
 **A stealer that blinds Defender or your browser first is caught, and what it changed is put back (Windows)**

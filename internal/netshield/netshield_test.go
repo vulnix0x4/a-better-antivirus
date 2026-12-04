@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -443,22 +444,96 @@ func TestStoreRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := LoadList("x")
-	if err != nil || !slices.Equal(got, hs) {
+	if err != nil || !slices.Equal(got, hs) || !HaveList("x") {
 		t.Fatalf("%v %v", got, err)
 	}
-	// One flipped bit is caught.
+	if HaveList("none") {
+		t.Fatal("a missing list is there")
+	}
+	// A cut-off file is caught, and so is one flipped bit.
 	p := filepath.Join(dir, "lists", "x.bin")
 	b, _ := os.ReadFile(p)
-	b[20] ^= 1
-	os.WriteFile(p, b, 0o644)
-	if _, err := LoadList("x"); err == nil {
-		t.Fatal("a damaged list loaded")
+	flipped := slices.Clone(b)
+	flipped[20] ^= 1
+	for _, bad := range [][]byte{b[:len(b)-8], b[:20], flipped} {
+		os.WriteFile(p, bad, 0o644)
+		if _, err := LoadList("x"); err == nil || HaveList("x") {
+			t.Fatalf("a damaged list (%d bytes) loaded", len(bad))
+		}
+	}
+	// Out of order (with a good checksum) is refused; empty is a list.
+	if SaveList("x", []uint64{5, 1}); HaveList("x") {
+		t.Fatal("an unsorted list loaded")
+	}
+	if SaveList("x", nil); !HaveList("x") {
+		t.Fatal("an empty list")
+	}
+	if b, _ := os.ReadFile(p); os.WriteFile(p, append(b[:47], b[47]^1), 0o644) == nil && HaveList("x") {
+		t.Fatal("a damaged empty list loaded")
+	}
+	// Checking a list keeps nothing of it: the service does it every minute.
+	SaveList("x", make([]uint64, 1<<20))
+	var m0, m1 runtime.MemStats
+	runtime.ReadMemStats(&m0)
+	ok := HaveList("x")
+	runtime.ReadMemStats(&m1)
+	if n := m1.TotalAlloc - m0.TotalAlloc; !ok || n > 1<<20 {
+		t.Fatalf("checking an 8 MB list: %v, %d bytes", ok, n)
 	}
 	ix := LoadIndex()
 	ix.Sources["x"] = SourceState{Count: 4}
 	if err := SaveIndex(ix); err != nil || LoadIndex().Sources["x"].Count != 4 {
 		t.Fatal("index")
 	}
+}
+
+func TestLoadSetFromFiles(t *testing.T) {
+	dir := t.TempDir()
+	old := Dir
+	Dir = func() string { return dir }
+	defer func() { Dir = old }()
+	// Several blocks each (8192 hashes a block), overlapping across sources.
+	lists := map[string]TaggedList{}
+	type src struct {
+		step uint64
+		cat  string
+	}
+	for id, c := range map[string]src{"hagezi-tif": {3, "malware"}, "hagezi-fake": {5, "malware"}, "hagezi-multi": {7, "ads"}} {
+		l := TaggedList{Bit: 1 << catIndex(c.cat)}
+		for v := uint64(0); v < 100_000; v += c.step {
+			l.Hashes = append(l.Hashes, v)
+		}
+		lists[id] = l
+		SaveList(id, l.Hashes)
+	}
+	check := func(missing []string, ids ...string) {
+		t.Helper()
+		var want []TaggedList
+		for _, id := range ids {
+			want = append(want, lists[id])
+		}
+		s, m := LoadSet([]string{"malware", "ads"})
+		if w := Build(want); !slices.Equal(s.hashes, w.hashes) || !slices.Equal(s.cats, w.cats) || !slices.Equal(m, missing) {
+			t.Fatalf("%d names, missing %v", s.Len(), m)
+		}
+	}
+	check([]string{"hagezi-popupads"}, "hagezi-tif", "hagezi-fake", "hagezi-multi")
+	// A new copy saved while the list is being read waits for the reader.
+	l, err := openList("hagezi-tif")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { time.Sleep(200 * time.Millisecond); l.f.Close() }()
+	if err := SaveList("hagezi-tif", lists["hagezi-tif"].Hashes); err != nil {
+		t.Fatal("saved while read:", err)
+	}
+	// Damage that shows only at the end (the checksum): the set is built
+	// again without that list, not with half of it.
+	p := filepath.Join(dir, "lists", "hagezi-fake.bin")
+	b, _ := os.ReadFile(p)
+	b[len(b)-40] ^= 1
+	os.WriteFile(p, b, 0o644)
+	check([]string{"hagezi-fake", "hagezi-popupads"}, "hagezi-tif", "hagezi-multi")
 }
 
 func TestDue(t *testing.T) {

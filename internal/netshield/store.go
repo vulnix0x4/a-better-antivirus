@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"net/http"
 	"net/url"
@@ -103,17 +104,33 @@ func writeFile(path string, b []byte) error {
 		os.Remove(tmp)
 		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	// The service may be reading the list (checking it, or building the set
+	// from it), and Windows won't replace an open file: tried again for a
+	// moment.
+	for try := 0; ; try++ {
+		if err = os.Rename(tmp, path); err == nil || try == 40 {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if err != nil {
 		os.Remove(tmp)
 		return err
 	}
 	return nil
 }
 
-// HaveList reports whether a source's copy is on disk and intact.
+// HaveList reports whether a source's copy is on disk and intact. The
+// service asks every minute: it reads the file without keeping it.
 func HaveList(id string) bool {
-	_, err := LoadList(id)
-	return err == nil
+	l, err := openList(id)
+	if err != nil {
+		return false
+	}
+	defer l.f.Close()
+	for len(l.next()) > 0 {
+	}
+	return l.err == nil
 }
 
 // The list file: "ABANS1\n\x00", the count (uint64), the hashes (uint64
@@ -137,29 +154,97 @@ func SaveList(id string, hashes []uint64) error {
 // LoadList reads a source's hashes (an error if there are none, or the file
 // is damaged).
 func LoadList(id string) ([]uint64, error) {
-	b, err := os.ReadFile(listFile(id))
+	l, err := openList(id)
 	if err != nil {
 		return nil, err
 	}
-	if len(b) < 16+32 || string(b[:8]) != string(magic) {
-		return nil, fmt.Errorf("%s: not a NetShield list", id)
+	defer l.f.Close()
+	var out []uint64
+	for b := l.next(); len(b) > 0; b = l.next() {
+		out = append(out, b...)
 	}
-	body, sum := b[:len(b)-32], b[len(b)-32:]
-	if s := sha256.Sum256(body); string(s[:]) != string(sum) {
-		return nil, fmt.Errorf("%s: the list file is damaged", id)
+	return out, l.err
+}
+
+// listReader hands out a list's hashes a block at a time, checking them as
+// it goes (a list can have millions of names). Build's readers have no
+// file: their hashes are in memory.
+type listReader struct {
+	block   []uint64 // Build's hashes, until handed out
+	bit     uint8
+	n, left uint64 // hashes in the file; bytes of them not read yet
+	id      string
+	f       *os.File
+	r       io.Reader // the hashes, through h
+	h       hash.Hash
+	buf     []byte // nil once read to the end
+	dec     []uint64
+	prev    uint64
+	err     error // damaged (seen only once read up to it)
+}
+
+func openList(id string) (*listReader, error) {
+	f, err := os.Open(listFile(id))
+	if err != nil {
+		return nil, err
 	}
-	n := binary.LittleEndian.Uint64(body[8:])
-	if uint64(len(body)-16) != n*8 {
-		return nil, fmt.Errorf("%s: the list file is damaged", id)
+	l := &listReader{id: id, f: f, h: sha256.New()}
+	fi, err := f.Stat()
+	if err != nil || fi.Size() < 16+32 {
+		f.Close()
+		return nil, l.damaged()
 	}
-	out := make([]uint64, n)
-	for i := range out {
-		out[i] = binary.LittleEndian.Uint64(body[16+8*i:])
+	size := fi.Size()
+	l.r = io.TeeReader(io.LimitReader(f, size-32), l.h)
+	var head [16]byte
+	_, err = io.ReadFull(l.r, head[:])
+	l.n = binary.LittleEndian.Uint64(head[8:])
+	if err != nil || string(head[:8]) != string(magic) || (size-48)%8 != 0 || l.n != uint64(size-48)/8 {
+		f.Close()
+		return nil, l.damaged()
 	}
-	if !slices.IsSorted(out) {
-		return nil, fmt.Errorf("%s: the list file is damaged", id)
+	l.left = l.n * 8
+	l.buf = make([]byte, min(l.left, 64<<10))
+	l.dec = make([]uint64, len(l.buf)/8)
+	return l, nil
+}
+
+func (l *listReader) damaged() error { return fmt.Errorf("%s: the list file is damaged", l.id) }
+
+// next is the next hashes (valid until the next call). It's empty at the
+// end, with err set if the file turned out damaged (out of order, or its
+// checksum, checked once all is read).
+func (l *listReader) next() []uint64 {
+	if l.f == nil {
+		b := l.block
+		l.block = nil
+		return b
 	}
-	return out, nil
+	if l.buf == nil {
+		return nil
+	}
+	c := l.buf[:min(l.left, uint64(len(l.buf)))]
+	_, err := io.ReadFull(l.r, c)
+	l.left -= uint64(len(c))
+	d := l.dec[:len(c)/8]
+	for i := range d {
+		if d[i] = binary.LittleEndian.Uint64(c[8*i:]); d[i] < l.prev {
+			err = l.damaged()
+		}
+		l.prev = d[i]
+	}
+	if l.left == 0 && err == nil {
+		var sum [32]byte
+		if _, err = io.ReadFull(l.f, sum[:]); err == nil && string(l.h.Sum(nil)) != string(sum[:]) {
+			err = l.damaged()
+		}
+		l.buf = nil
+	}
+	if err != nil {
+		l.buf, l.err = nil, l.damaged()
+		return nil
+	}
+	return d
 }
 
 // RemoveLists deletes every list, the counters and the recent blocks
@@ -373,25 +458,41 @@ func oneLine(s string) string {
 
 // LoadSet builds the set of the categories ids from the stored lists. It
 // says which sources had no copy yet.
+//
+// The lists are merged straight from their files: only the new set is in
+// memory, beside the one in use.
 func LoadSet(ids []string) (*Set, []string) {
-	var lists []TaggedList
-	var missing []string
-	for _, id := range ids {
-		c, ok := CategoryByID(id)
-		if !ok {
-			continue
-		}
-		bit := uint8(1) << catIndex(id)
-		for _, s := range c.Sources {
-			h, err := LoadList(s.ID)
-			if err != nil {
-				missing = append(missing, s.ID)
-				continue
+	bad := map[string]bool{} // damaged further in than their start
+	for {
+		var srcs []*listReader
+		var missing []string
+		for _, id := range ids {
+			c, _ := CategoryByID(id) // an unknown one has no sources
+			for _, s := range c.Sources {
+				if bad[s.ID] {
+					missing = append(missing, s.ID)
+					continue
+				}
+				l, err := openList(s.ID)
+				if err != nil {
+					missing = append(missing, s.ID)
+					continue
+				}
+				l.bit = 1 << catIndex(id)
+				srcs = append(srcs, l)
 			}
-			lists = append(lists, TaggedList{Hashes: h, Bit: bit})
+		}
+		set, again := merge(srcs), false
+		for _, l := range srcs {
+			l.f.Close()
+			if l.err != nil {
+				bad[l.id], again = true, true // built again without it
+			}
+		}
+		if !again {
+			return set, missing
 		}
 	}
-	return Build(lists), missing
 }
 
 // rankTLDs is the top-level domains of counts, most names first.

@@ -191,28 +191,44 @@ type Set struct {
 // Each list is sorted already, so this is a merge: no copy of everything
 // on the side while it's built.
 func Build(lists []TaggedList) *Set {
-	n := 0
-	for _, l := range lists {
-		n += len(l.Hashes)
+	srcs := make([]*listReader, len(lists))
+	for i, l := range lists {
+		srcs[i] = &listReader{block: l.Hashes, bit: l.Bit, n: uint64(len(l.Hashes))}
+	}
+	return merge(srcs)
+}
+
+// merge is Build over readers: from memory, or from the list files (a
+// reader that stops at damage just ends; LoadSet looks at its err).
+func merge(srcs []*listReader) *Set {
+	var n uint64
+	for _, l := range srcs {
+		n += l.n
 	}
 	s := &Set{hashes: make([]uint64, 0, n), cats: make([]uint8, 0, n)}
-	at := make([]int, len(lists))
+	blocks := make([][]uint64, len(srcs)) // each source's hashes not merged yet
+	for i, l := range srcs {
+		blocks[i] = l.next()
+	}
 	for {
 		best, found := uint64(0), false
-		for i, l := range lists {
-			if at[i] < len(l.Hashes) && (!found || l.Hashes[at[i]] < best) {
-				best, found = l.Hashes[at[i]], true
+		for _, b := range blocks {
+			if len(b) > 0 && (!found || b[0] < best) {
+				best, found = b[0], true
 			}
 		}
 		if !found {
 			break
 		}
 		var c uint8
-		for i, l := range lists {
-			for at[i] < len(l.Hashes) && l.Hashes[at[i]] == best {
-				c |= l.Bit
-				at[i]++
+		for i, b := range blocks {
+			for len(b) > 0 && b[0] == best {
+				c |= srcs[i].bit
+				if b = b[1:]; len(b) == 0 {
+					b = srcs[i].next()
+				}
 			}
+			blocks[i] = b
 		}
 		s.hashes = append(s.hashes, best)
 		s.cats = append(s.cats, c)
