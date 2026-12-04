@@ -214,8 +214,10 @@ $all = @(Alerts | Where-Object { $alertsBefore -notcontains $_.id })
 # A read ABA judged legitimate is only noted (tier info, no popup, nothing
 # done): Edge reading the Desktop a minute after it starts is one (#35).
 # Anything more is a false alarm a person would see.
-$noted = @($all | Where-Object { $_.tier -eq 'info' -and -not @($_.actions).Count })
-$new = @($all | Where-Object { $noted -notcontains $_ })
+# (Not @($_.actions).Count: @($null) has one item.)
+$noted = @($all | Where-Object { $_.tier -eq 'info' -and -not ($_.actions | Where-Object { $_ }) })
+$notedIds = @($noted | ForEach-Object { $_.id })
+$new = @($all | Where-Object { $notedIds -notcontains $_.id })
 foreach ($a in $noted) { Write-Host "  noted (fine): $($a.title) [$($a.verdict.reasons -join '; ')]" }
 foreach ($a in $new) { $a.process.connections = $null; Write-Host "  alert: $($a | ConvertTo-Json -Depth 4 -Compress)" }
 $frozen = @((State).frozen)
