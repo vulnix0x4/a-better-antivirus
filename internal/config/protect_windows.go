@@ -69,8 +69,12 @@ const (
 )
 
 // lockDir makes dir (and everything already in it) private, except for its
-// public subfolder.
+// public subfolder. A dir that isn't an administrator's (see claimDir) is
+// moved aside first, and a new one made.
 func lockDir(dir, public string) error {
+	if err := claimDir(dir); err != nil {
+		return err
+	}
 	for _, d := range []string{dir, public} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return err

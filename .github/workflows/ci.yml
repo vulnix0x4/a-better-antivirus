@@ -140,6 +140,14 @@ jobs:
           sudo env ABA_INTEGRATION=1 ABA_TEST_USER="$USER" ./dist/integration.test -test.v -test.count=1
           sudo env ABA_INTEGRATION=1 ABA_TEST_USER="$USER" ./dist/baits.test -test.v -test.count=1 -test.run 'Linux|Planting'
 
+      # macOS plants baits with the person's rights too (one thread made
+      # theirs: pthread_setugid_np): the same link tests, as root.
+      - name: Bait links (root)
+        if: runner.os == 'macOS'
+        run: |
+          go test -c -o dist/baits.test ./internal/baits
+          sudo env ABA_INTEGRATION=1 ABA_TEST_USER="$USER" ./dist/baits.test -test.v -test.count=1 -test.run 'Planting'
+
       - name: Build
         run: go build -o dist/aba ./cmd/aba
 

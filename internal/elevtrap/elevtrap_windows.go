@@ -411,7 +411,7 @@ func Mock(path string) MockState {
 	if err != nil {
 		return MockMissing
 	}
-	if !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
+	if !fi.IsDir() || fi.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
 		return MockOther
 	}
 	sd, err := windows.GetNamedSecurityInfo(long(path), windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
@@ -450,38 +450,124 @@ func aclString(acl *windows.ACL) string {
 // MakeMock makes the look-alike folder at path, with System32 in it,
 // owned by Windows' own account, read-only to everyone else, auditing every
 // attempt to change it, and hidden like a system folder.
+//
+// Anyone may make a folder at the top of the system drive, where it goes.
+// So it's made (or, half made by an earlier try, opened) as itself, never
+// through a junction or link that's there instead, and only a plain folder
+// of SYSTEM's is taken as that earlier try's: anything else at its name is
+// someone else's and left alone (Mock then says so). Its permissions are
+// set on the handle that made or checked it, never by name.
 func MakeMock(path string) error {
 	sd, err := windows.SecurityDescriptorFromString(winsec.MockFolderSDDL)
 	if err != nil {
 		return err
 	}
-	// (Setting an audit rule needs the privilege on: with it off,
-	// CreateDirectory refuses a security descriptor that has one.)
+	// (Setting an audit rule needs the privilege on: with it off, a
+	// security descriptor that has one is refused. The restore privilege
+	// lets an administrator, not only SYSTEM, make it SYSTEM's.)
 	if err := winsec.EnablePrivilege(winsec.SeSecurityPrivilege); err != nil {
 		return err
 	}
-	sa := &windows.SecurityAttributes{Length: uint32(unsafe.Sizeof(windows.SecurityAttributes{})), SecurityDescriptor: sd}
-	for _, p := range []string{path, path + `\System32`} {
-		u, err := windows.UTF16PtrFromString(long(p))
-		if err != nil {
-			return err
-		}
-		if err := windows.CreateDirectory(u, sa); err != nil && !errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
-			return fmt.Errorf("%s: %w", p, err)
+	winsec.EnablePrivilege("SeRestorePrivilege")
+	// Made with its permissions and audit rule from the start (nobody but
+	// administrators can do anything in it at any moment); its owner, which
+	// the maker can't always name at that point, is set right after, on the
+	// handle (setSD).
+	made := sd
+	if rest, ok := strings.CutPrefix(winsec.MockFolderSDDL, "O:SYG:SY"); ok {
+		if m, err := windows.SecurityDescriptorFromString(rest); err == nil {
+			made = m
 		}
 	}
+	top, err := mockDir(0, `\??\`+path, made)
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	defer windows.CloseHandle(top)
+	sub, err := mockDir(top, "System32", made)
+	if err != nil {
+		return fmt.Errorf("%s\\System32: %w", path, err)
+	}
+	defer windows.CloseHandle(sub)
 	// (Set again all the same: a folder that was there already, half made
 	// by an earlier try, gets it too.)
-	for _, p := range []string{path, path + `\System32`} {
-		if err := setSD(p, sd); err != nil {
-			return fmt.Errorf("%s: %w", p, err)
+	for _, h := range []windows.Handle{top, sub} {
+		if err := setSD(h, sd); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
 		}
 	}
-	u, _ := windows.UTF16PtrFromString(long(path))
-	return windows.SetFileAttributes(u, windows.FILE_ATTRIBUTE_HIDDEN|windows.FILE_ATTRIBUTE_SYSTEM)
+	bi := fileBasicInfo{FileAttributes: windows.FILE_ATTRIBUTE_HIDDEN | windows.FILE_ATTRIBUTE_SYSTEM | windows.FILE_ATTRIBUTE_DIRECTORY}
+	return windows.SetFileInformationByHandle(top, windows.FileBasicInfo, (*byte)(unsafe.Pointer(&bi)), uint32(unsafe.Sizeof(bi)))
 }
 
-func setSD(path string, sd *windows.SECURITY_DESCRIPTOR) error {
+// fileBasicInfo is FILE_BASIC_INFO (a zero time: left as it is).
+type fileBasicInfo struct {
+	CreationTime, LastAccessTime, LastWriteTime, ChangeTime int64
+	FileAttributes                                          uint32
+	_                                                       uint32
+}
+
+// ErrNotOurs: something other than ABA has the look-alike folder's name.
+var ErrNotOurs = errors.New("is there already and isn't ABA's (a junction or link, or someone else's folder): left alone")
+
+// mockDir makes folder name (in folder dir, or a full NT path when dir is
+// 0) with sd, or opens it if it's there, as itself: a junction or link is
+// opened, not followed, and refused, and so is a folder that isn't
+// SYSTEM's (only SYSTEM, ABA's service, makes one SYSTEM's own).
+func mockDir(dir windows.Handle, name string, sd *windows.SECURITY_DESCRIPTOR) (windows.Handle, error) {
+	u, err := windows.NewNTUnicodeString(name)
+	if err != nil {
+		return 0, err
+	}
+	oa := windows.OBJECT_ATTRIBUTES{RootDirectory: dir, ObjectName: u, Attributes: windows.OBJ_CASE_INSENSITIVE, SecurityDescriptor: sd}
+	oa.Length = uint32(unsafe.Sizeof(oa))
+	const access = windows.READ_CONTROL | windows.WRITE_DAC | windows.WRITE_OWNER | windows.ACCESS_SYSTEM_SECURITY |
+		windows.FILE_READ_ATTRIBUTES | windows.FILE_WRITE_ATTRIBUTES | windows.FILE_TRAVERSE | windows.SYNCHRONIZE
+	var iosb windows.IO_STATUS_BLOCK
+	var h windows.Handle
+	st := windows.NtCreateFile(&h, access, &oa, &iosb, nil, windows.FILE_ATTRIBUTE_NORMAL,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, windows.FILE_OPEN_IF,
+		windows.FILE_DIRECTORY_FILE|windows.FILE_OPEN_REPARSE_POINT|windows.FILE_OPEN_FOR_BACKUP_INTENT|windows.FILE_SYNCHRONOUS_IO_NONALERT, 0, 0)
+	if st != nil {
+		s, ok := st.(windows.NTStatus)
+		if !ok {
+			return 0, st
+		}
+		if uint32(s) >= 0x80000000 || h == 0 {
+			if s == windows.STATUS_NOT_A_DIRECTORY {
+				return 0, ErrNotOurs
+			}
+			return 0, s.Errno()
+		}
+	}
+	const fileCreated = 2 // IO_STATUS_BLOCK.Information
+	if iosb.Information == fileCreated {
+		return h, nil
+	}
+	var t struct{ Attributes, ReparseTag uint32 }
+	err = windows.GetFileInformationByHandleEx(h, windows.FileAttributeTagInfo, (*byte)(unsafe.Pointer(&t)), uint32(unsafe.Sizeof(t)))
+	if err == nil && (t.Attributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 || t.Attributes&windows.FILE_ATTRIBUTE_DIRECTORY == 0) {
+		err = ErrNotOurs
+	}
+	if err == nil {
+		sd, e := windows.GetSecurityInfo(h, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION)
+		system, _ := windows.CreateWellKnownSid(windows.WinLocalSystemSid)
+		var o *windows.SID
+		if e == nil {
+			o, _, e = sd.Owner()
+		}
+		if e != nil || o == nil || system == nil || !o.Equals(system) {
+			err = ErrNotOurs
+		}
+	}
+	if err != nil {
+		windows.CloseHandle(h)
+		return 0, err
+	}
+	return h, nil
+}
+
+func setSD(h windows.Handle, sd *windows.SECURITY_DESCRIPTOR) error {
 	owner, _, err := sd.Owner()
 	if err != nil {
 		return err
@@ -495,7 +581,7 @@ func setSD(path string, sd *windows.SECURITY_DESCRIPTOR) error {
 	if err != nil {
 		return err
 	}
-	return windows.SetNamedSecurityInfo(long(path), windows.SE_FILE_OBJECT,
+	return windows.SetSecurityInfo(h, windows.SE_FILE_OBJECT,
 		windows.OWNER_SECURITY_INFORMATION|windows.GROUP_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION|
 			windows.PROTECTED_DACL_SECURITY_INFORMATION|windows.SACL_SECURITY_INFORMATION|windows.PROTECTED_SACL_SECURITY_INFORMATION,
 		owner, group, dacl, sacl)

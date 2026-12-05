@@ -377,8 +377,16 @@ func (f *bfs) parent(p string) (windows.Handle, string, error) {
 		return 0, "", fmt.Errorf("%s is a user folder itself", p)
 	}
 	h, _, err := f.dirs(r, parts[:len(parts)-1], false)
+	if err == nil && afterParent != nil {
+		afterParent(p)
+	}
 	return h, parts[len(parts)-1], err
 }
+
+// afterParent, set only by tests, runs once p's folder is open: what a
+// program swapping folders for junctions between ABA's look and its write
+// could do there (see links_windows_test.go).
+var afterParent func(p string)
 
 // open opens p itself (a file or a folder, as options say), checked all the
 // way, and not followed if it's a junction or link (refused).

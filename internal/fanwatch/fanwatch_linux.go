@@ -34,6 +34,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -160,6 +161,12 @@ func (w *Watcher) mask() uint64 {
 // identify opens path without following a link at its end and without
 // reading it (O_PATH: that isn't an open as far as fanotify goes), and says
 // which file is there. The descriptor is for marking exactly that file.
+//
+// It must be a file of the person whose folder it's in (see homeOwner): a
+// bait is planted as them, a real store is theirs. The folders on the way
+// are theirs to swap for links, and ABA, as root, would follow one: to a
+// file of root's or of someone else's with a bait's name, whose every
+// reader ABA would then hold as a stealer.
 func identify(path string) (fd int, id fileID, err error) {
 	fd, err = unix.Open(path, unix.O_PATH|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
@@ -174,7 +181,36 @@ func identify(path string) (fd int, id fileID, err error) {
 		unix.Close(fd)
 		return -1, id, fmt.Errorf("%s isn't an ordinary file", path)
 	}
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil {
+		unix.Close(fd)
+		return -1, id, fmt.Errorf("%s: %w", path, err)
+	}
+	if want := homeOwner(path); st.Uid != want {
+		unix.Close(fd)
+		return -1, id, fmt.Errorf("%s %w (it's user %d's, the folder is user %d's): not watched", path, ErrNotTheirs, st.Uid, want)
+	}
 	return fd, id, nil
+}
+
+// ErrNotTheirs: the file at a bait's path isn't the person's (see identify).
+var ErrNotTheirs = errors.New("isn't a file of the folder's owner")
+
+// homeOwner is whose folder path is in: the owner of the first folder (or
+// link) on the way to it that isn't root's (0: it's root's all the way).
+func homeOwner(path string) uint32 {
+	cur := "/"
+	for _, part := range strings.Split(strings.Trim(filepath.Clean(path), "/"), "/") {
+		cur = filepath.Join(cur, part)
+		var st unix.Stat_t
+		if unix.Lstat(cur, &st) != nil {
+			return 0
+		}
+		if st.Uid != 0 {
+			return st.Uid
+		}
+	}
+	return 0
 }
 
 // Watch marks the file that is at path now as the bait path. Marking it
