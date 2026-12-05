@@ -446,7 +446,8 @@ Step 'Many stealers at once: each frozen the moment it opens its bait (#149)'
 # stays 3 s (as if sending what it read), then exits: each must be frozen
 # inside its open, long before that.
 $burstMs = 1000   # the bound: frozen within this long after its open
-$burst = @((State).baits.PSObject.Properties | ForEach-Object { $_.Value.files } | ForEach-Object { $_.path } |
+# (Watched files only: a fake profile has files that are only there to look real.)
+$burst = @((State).baits.PSObject.Properties | Where-Object { $_.Value.status -ne 'retired' } | ForEach-Object { $_.Value.files } | Where-Object { $_.audit } | ForEach-Object { $_.path } |
     Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -Unique | Select-Object -First 10)
 Check ($burst.Count -ge 8) "$($burst.Count) different baits to read at once"
 $copies = @()
