@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+**Many baits opened at once: each opener is frozen inside its open (Windows)**
+
+- When several programs opened different baits at the same moment, instant freeze caught almost none of them. Each
+  opener was paused inside its own open, every bait let go of its opener at the same time, several programs woke at
+  once, and ABA wouldn't guess which one had opened which bait. So they were all left to Windows' event log and
+  frozen one to several seconds later, when the quick ones had already read the fake file and exited (#149: fifteen
+  programs at once, frozen about 4.5 seconds after their reads). On GitHub's test machine, ten fake stealers reading
+  ten baits at once: before, 3 were frozen in their open and 7 between 1 and 2 seconds later.
+- Now the baits let their openers go one at a time, a few milliseconds each, while the other openers stay paused
+  (reading nothing). Each one is named on its own and frozen like a single reader. The worst case grows with how many
+  open at once: about 10 to 20 ms more for each other program opening a bait in the same moment.
+- What the event log catches (programs instant freeze leaves to it) is no longer handled by 8 shared workers: each
+  program gets its own, so one program's alert (its signature, details, report) never holds up freezing another.
+- Thanks to @opencodeopencodeopencode123321 for the careful report, with a way to repeat it (#149).
+
 ## v0.12.1
 
 **A stealer's copy running as a Windows service is frozen at once**

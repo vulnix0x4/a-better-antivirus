@@ -49,6 +49,9 @@ func ntOpen(path string, access, options uint32) (windows.Handle, error) {
 }
 
 func openHelper(how, path string) int {
+	if how == "read-at" { // read it at ABA_TEST_AT, with others (see burst_windows_test.go)
+		return readAt(path)
+	}
 	var h windows.Handle
 	var err error
 	switch how {

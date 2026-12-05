@@ -468,6 +468,7 @@ func signedByMicrosoftCmd() *cobra.Command {
 
 func testReaderCmd() *cobra.Command {
 	var beacon, do, send string
+	var at, stay int64
 	c := &cobra.Command{
 		Use:    "test-reader <path>...",
 		Hidden: true,
@@ -477,6 +478,12 @@ func testReaderCmd() *cobra.Command {
 			// where it sends (for the end-to-end test of the autopsy).
 			held := []byte(beacon)
 			time.Sleep(700 * time.Millisecond) // let `aba test` register our PID
+			if at > 0 {
+				// --at: open at that instant (Unix ms), with others started
+				// to open theirs then too (the end-to-end test of many
+				// stealers at once, issue #149).
+				time.Sleep(time.Until(time.UnixMilli(at)))
+			}
 			for i, p := range args {
 				if i > 0 {
 					time.Sleep(300 * time.Millisecond)
@@ -508,6 +515,12 @@ func testReaderCmd() *cobra.Command {
 					}
 				}
 			}
+			if stay > 0 {
+				// --stay: as long as a stealer takes to send what it read,
+				// then gone (frozen before that, it never exits).
+				time.Sleep(time.Duration(stay) * time.Millisecond)
+				return nil
+			}
 			time.Sleep(60 * time.Second) // stay alive so the freeze is real; ABA kills us
 			runtime.KeepAlive(held)
 			return nil
@@ -515,6 +528,8 @@ func testReaderCmd() *cobra.Command {
 	}
 	c.Flags().StringVar(&beacon, "beacon", "", "")
 	c.Flags().StringVar(&send, "send", "", "")
+	c.Flags().Int64Var(&at, "at", 0, "")
+	c.Flags().Int64Var(&stay, "stay", 0, "")
 	// --do overwrite|delete: act like ransomware or a wiper on the files
 	// instead of reading them (for the end-to-end tests).
 	c.Flags().StringVar(&do, "do", "", "")

@@ -9,7 +9,9 @@
 //     wait began at that moment and are still stuck a few ms later.
 //  4. ABA lets go. The opener wakes at that exact instant; an innocent thread
 //     that happened to get stuck at the same time (e.g. reading a pipe) does
-//     not. Whoever woke is the opener, identified precisely.
+//     not. Whoever woke is the opener, identified precisely. When several
+//     baits are opened at once, their guards let go one at a time (see
+//     letGoMu), so the other openers are still held while each one wakes.
 //  5. The service applies the usual verdict and freezes it a few ms after it
 //     opened the bait, without waiting for the event log (0.2-1 s).
 //
@@ -528,19 +530,34 @@ func (w *Watcher) guard(path string, stop windows.Handle) {
 		// A program already known to be a suspect (sweeping other apps' data, a
 		// browser created suspended going through a fake profile) is decided
 		// while the open is still paused, so it never gets this file.
+		// (When several baits are opened at once, the suspect may be paused
+		// in another one's open: whoever wakes when this one is let go is
+		// still looked for below, and reported too.)
+		var suspect uint32
 		if w.Suspect != nil && !own {
-			if p := w.Suspect(path, stuckPIDs(stuck)); p != 0 {
+			// Only those still paused: an opener of another bait let go since
+			// is running again, and isn't in this one's open. (Named anyway,
+			// it held this bait's real opener while its own decision was made.)
+			paused := stuck
+			if now, err := StuckThreads(0); err == nil {
+				paused = stillStuck(stuck, now)
+			}
+			if p := w.Suspect(path, stuckPIDs(paused)); p != 0 {
 				w.logf("instant: %s opened while pid %d (a known suspect) was paused in it", path, p)
 				w.report(path, at, intent, []uint32{p})
-				g.Release()
+				suspect = p
+			}
+		}
+		pids := letGo(g, stuck)
+		if suspect != 0 {
+			pids = withoutPID(pids, suspect)
+			if len(pids) == 0 {
 				if stopped(150 * time.Millisecond) {
 					return
 				}
 				continue
 			}
 		}
-		g.Release()
-		pids := Woke(stuck, 0, 3*time.Millisecond)
 		switch {
 		case own:
 			pids = nil // our own read
@@ -550,7 +567,7 @@ func (w *Watcher) guard(path string, stop windows.Handle) {
 			w.logf("instant: %s opened, but %v all woke at once; leaving it to the event log", path, pids)
 			pids = nil
 		case len(pids) == 1 && !hasPID(holders, pids[0]):
-			w.logf("instant: %s opened by pid %d", path, pids[0])
+			w.logf("instant: %s opened by pid %d (paused %d ms)", path, pids[0], time.Since(at).Milliseconds())
 		case len(holders) > 0:
 			// Either the program that woke already held the bait (its open had
 			// returned; it was waiting in a read), or threads were stuck but none
@@ -590,6 +607,64 @@ func (w *Watcher) ghost(path string, at time.Time, intent Intent, pids []uint32,
 		}
 	}()
 	w.OnGhost(path, at, intent, pids, ahead)
+}
+
+// letGoMu: one guard at a time lets its opener go and looks who woke.
+//
+// When several baits are opened at once (issue #149: fifteen programs, each
+// reading a different bait), every opener is paused inside its own open at
+// about the same tick, so each guard's stuck threads are all of them. If two
+// guards let go together, both openers wake, and neither guard can tell
+// which one opened its bait: each said "all woke at once", left it to the
+// event log, and every reader was caught seconds later, most after they had
+// read and exited. Taken in turn, the openers of the other baits are still
+// held by their guards while this one lets go: only this bait's opener can
+// wake. Each turn takes a few ms (two looks at the system's threads and
+// Woke's wait), so the last of n openers waits n turns inside its open,
+// reading nothing meanwhile.
+var letGoMu sync.Mutex
+
+// letGo releases g's oplock and returns the PIDs of stuck threads that woke
+// because of it (see Woke).
+func letGo(g *Guard, stuck []Thread) []uint32 {
+	if len(stuck) == 0 {
+		g.Release()
+		return nil
+	}
+	letGoMu.Lock()
+	defer letGoMu.Unlock()
+	// Openers of other baits whose guards let go since FindStuck have woken
+	// already: they weren't this bait's, so they're no longer candidates.
+	if now, err := StuckThreads(0); err == nil {
+		stuck = stillStuck(stuck, now)
+	}
+	g.Release()
+	return Woke(stuck, 0, 3*time.Millisecond)
+}
+
+// stillStuck is those of stuck that are still in the very same wait in now.
+func stillStuck(stuck, now []Thread) []Thread {
+	still := map[[2]uint32]Thread{}
+	for _, t := range now {
+		still[[2]uint32{t.PID, t.TID}] = t
+	}
+	var out []Thread
+	for _, t := range stuck {
+		if n, ok := still[[2]uint32{t.PID, t.TID}]; ok && n.WaitTime == t.WaitTime && n.CtxSwitches == t.CtxSwitches {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func withoutPID(pids []uint32, pid uint32) []uint32 {
+	var out []uint32
+	for _, p := range pids {
+		if p != pid {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func hasPID(pids []uint32, pid uint32) bool {

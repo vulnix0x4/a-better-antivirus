@@ -687,6 +687,18 @@ func (e *Engine) ownFreeze(pid uint32) bool {
 	return true
 }
 
+// instantOwns reports whether the instant path is deciding about pid or
+// has claimed it (frozen it, and is reporting it).
+func (e *Engine) instantOwns(pid uint32) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.pending[pid] != nil {
+		return true
+	}
+	t, ok := e.claimed[pid]
+	return ok && time.Since(t) < window
+}
+
 // claim marks pid as handled by the instant path, so the event-log path (which
 // fires a moment later for the same read) doesn't freeze it a second time:
 // Windows stacks suspensions, so a double freeze would need two unfreezes.
@@ -1540,7 +1552,10 @@ func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 			}
 		}
 		for _, m := range teammates { // the others in a split-up sweep
-			if hasPID(frozen, m.pid) || e.Ops.CreateTime(m.pid) != m.createTime || !e.touchable(m.pid, m.image) || e.isFrozen(m.pid, m.createTime) {
+			// (Not one the instant path is deciding about or has frozen:
+			// several stealers reading at once are each caught in their own
+			// open, and a second freeze would outlast one unfreeze.)
+			if hasPID(frozen, m.pid) || e.Ops.CreateTime(m.pid) != m.createTime || !e.touchable(m.pid, m.image) || e.isFrozen(m.pid, m.createTime) || e.instantOwns(m.pid) {
 				continue
 			}
 			grow(m.pid, m.image)

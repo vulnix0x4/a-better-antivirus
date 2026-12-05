@@ -13,7 +13,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"hash/fnv"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -217,29 +216,20 @@ func (s *server) run(ctx context.Context, ctl <-chan svcctl.Signal) error {
 		}
 	})
 
-	// Per-PID workers: events from one process are handled in order (so they
-	// aggregate into one alert) while different processes don't wait on each other.
-	// (The queues never make the loop below wait: see queue.go.)
-	const workers = 8
-	queues := make([]*eventQueue, workers)
-	for i := range queues {
-		queues[i] = newEventQueue()
-		go func(q *eventQueue) {
-			for oa := q.pop(ctx.Done()); oa != nil; oa = q.pop(ctx.Done()) {
-				func() {
-					defer func() {
-						if r := recover(); r != nil {
-							s.log.Printf("PANIC handling event: %v\n%s", r, debug.Stack())
-						}
-					}()
-					if oa.Path == "" && !s.resolve(oa) {
-						return
-					}
-					s.eng.HandleAccess(oa)
-				}()
+	// Events from one process are handled in order (so they aggregate into
+	// one alert) while different processes never wait on each other, nor
+	// does the loop below: see queue.go.
+	events := newDispatcher(ctx.Done(), func(oa *detect.Access) {
+		defer func() {
+			if r := recover(); r != nil {
+				s.log.Printf("PANIC handling event: %v\n%s", r, debug.Stack())
 			}
-		}(queues[i])
-	}
+		}()
+		if oa.Path == "" && !s.resolve(oa) {
+			return
+		}
+		s.eng.HandleAccess(oa)
+	})
 
 	health := time.NewTicker(5 * time.Minute)
 	beat := time.NewTicker(time.Minute)
@@ -271,10 +261,8 @@ func (s *server) run(ctx context.Context, ctl <-chan svcctl.Signal) error {
 			if s.admit != nil && !s.admit(oa) {
 				continue
 			}
-			h := fnv.New32a()
-			fmt.Fprint(h, oa.PID)
-			queues[h.Sum32()%workers].push(oa, func(n int) {
-				s.log.Printf("dropped %d bait events: too many waiting for one worker", n)
+			events.push(oa, func(n int) {
+				s.log.Printf("dropped %d bait events: too many waiting to be handled", n)
 			})
 		case c := <-ctl:
 			// `aba clipboard test` asks for a bait now, the same way. That's

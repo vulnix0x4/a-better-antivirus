@@ -437,6 +437,55 @@ if ($aa) { Aba kill $aa.id }
 Check (WaitFor { -not (Get-Process -Id $sa.Id -ErrorAction SilentlyContinue) } 10) 'killed'
 Start-Sleep -Seconds 2
 
+Step 'Many stealers at once: each frozen the moment it opens its bait (#149)'
+# Issue #149: fifteen programs reading fifteen different baits at the same
+# moment. Instant freeze named none of them (every opener was paused at once,
+# the guards let go together, several woke at once and it wouldn't guess),
+# so the event log caught them 4.5 s later, after most had read and exited.
+# Each of these fake stealers reads a different bait at the same instant,
+# stays 3 s (as if sending what it read), then exits: each must be frozen
+# inside its open, long before that.
+$burstMs = 1000   # the bound: frozen within this long after its open
+$burst = @((State).baits.PSObject.Properties | ForEach-Object { $_.Value.files } | ForEach-Object { $_.path } |
+    Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -Unique | Select-Object -First 10)
+Check ($burst.Count -ge 8) "$($burst.Count) different baits to read at once"
+$copies = @()
+for ($i = 0; $i -lt $burst.Count; $i++) {
+    $exe = Join-Path $env:TEMP "burst$i.exe"
+    Copy-Item $Aba $exe -Force
+    [IO.File]::AppendAllText($exe, [guid]::NewGuid().ToString())
+    $copies += $exe
+}
+Snap
+$at = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 6000
+$readers = [ordered]@{}
+for ($i = 0; $i -lt $burst.Count; $i++) {
+    $procId = & $Medium $copies[$i] test-reader --at $at --stay 3000 $burst[$i]
+    if ($LASTEXITCODE -or -not $procId) { Fail "burst reader $i didn't start" }
+    $readers[[string][int]$procId] = $burst[$i]
+}
+Check ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -lt $at - 800) "all $($readers.Count) started before the moment they read"
+Start-Sleep -Milliseconds ([Math]::Max(0, $at - [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()))
+$burstAlerts = @{}
+$bad = @()
+foreach ($k in $readers.Keys) {
+    $a = AlertFor ([int]$k) 30
+    $burstAlerts[$k] = $a
+    $name = Split-Path -Leaf $readers[$k]
+    if (-not $a) { $bad += "pid ${k} ($name): no alert"; continue }
+    $line = "pid ${k} ($name): $($a.tier), instant=$($a.instant), frozen=$(Did $a 'freeze'), $($a.latencyMs) ms after the $(if ($a.instant) { 'open' } else { 'read was logged' }) (delivery $($a.deliveryMs) ms)"
+    Write-Host "  $line"
+    if ($a.tier -ne 'critical' -or -not $a.instant -or -not (Did $a 'freeze') -or $a.latencyMs -gt $burstMs) { $bad += $line }
+}
+Select-String -Path "$data\service.log" -Pattern 'instant|all woke|alert .*latency' | Select-Object -Last 60 | ForEach-Object { "  log: " + $_.Line } | Out-Host
+Check ($bad.Count -eq 0) "every one of $($readers.Count) stealers reading at once frozen inside its open within $burstMs ms$(if ($bad.Count) { ': ' + ($bad -join '; ') })"
+$stillUp = @($readers.Keys | Where-Object { -not (IsSuspended ([int]$_)) })
+Check ($stillUp.Count -eq 0) "all of them really are suspended$(if ($stillUp.Count) { ' (not: ' + ($stillUp -join ', ') + ')' })"
+foreach ($a in $burstAlerts.Values) { if ($a) { Aba kill $a.id } }
+foreach ($k in $readers.Keys) { Stop-Process -Id ([int]$k) -Force -ErrorAction SilentlyContinue }
+Check (WaitFor { -not @($readers.Keys | Where-Object { Get-Process -Id ([int]$_) -ErrorAction SilentlyContinue }).Count } 15) 'all killed'
+Start-Sleep -Seconds 2
+
 Step 'Autopsy: a stealer that read a real key before the bait'
 # The answer has to be "it read your real SSH keys", with the evidence saved,
 # the bot token in its memory found, and a shareable file with nothing of yours.
