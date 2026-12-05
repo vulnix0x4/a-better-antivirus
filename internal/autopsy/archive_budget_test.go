@@ -361,6 +361,15 @@ func TestZipEntriesLikeArchiveZip(t *testing.T) {
 	if got, err := zipList(t, buf.Bytes()); err != nil || len(got) != 0 {
 		t.Fatalf("empty: %+v %v", got, err)
 	}
+	// One that says it holds one more file than its list has: read as far
+	// as it goes, and said.
+	b := zipBytes(t, nil, names...)
+	end := bytes.LastIndex(b, []byte("PK\x05\x06"))
+	binary.LittleEndian.PutUint16(b[end+8:], uint16(len(names)+1))
+	binary.LittleEndian.PutUint16(b[end+10:], uint16(len(names)+1))
+	if got, err := zipList(t, b); err != errZipShort || len(got) != len(names) {
+		t.Fatalf("short: %d, %v", len(got), err)
+	}
 	// Not a zip.
 	if _, err := zipList(t, []byte("PK\x03\x04 not really")); err == nil {
 		t.Fatal("a broken zip was read")

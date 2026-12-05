@@ -21,7 +21,10 @@ const (
 	zipDirEntryLen = 46
 )
 
-var errZipFormat = errors.New("not a zip archive ABA can read")
+var (
+	errZipFormat = errors.New("not a zip archive ABA can read")
+	errZipShort  = errors.New("its list of files ends before the number it gives")
+)
 
 // zipEntry is what's listed of one file in a zip.
 type zipEntry struct {
@@ -36,12 +39,12 @@ type zipEntry struct {
 // counts against b, and so does each entry; memory doesn't grow with the
 // number of entries.
 func zipEntries(r io.ReaderAt, size int64, b *budget, fn func(e zipEntry)) error {
-	start, end, err := zipDirectory(r, size, b)
+	start, end, records, err := zipDirectory(r, size, b)
 	if err != nil {
 		return err
 	}
 	br := bufio.NewReaderSize(b.reader(io.NewSectionReader(r, start, end-start)), 64<<10)
-	for {
+	for n := uint64(0); ; n++ {
 		if err := b.entry(); err != nil {
 			return err
 		}
@@ -51,16 +54,21 @@ func zipEntries(r io.ReaderAt, size int64, b *budget, fn func(e zipEntry)) error
 				return errSpent
 			}
 			// The list ends at the first thing that isn't an entry (as in
-			// archive/zip, which doesn't trust the count either).
+			// archive/zip, which doesn't trust the count either: it checks
+			// only its last 16 bits, and so does this).
+			if uint16(n) != uint16(records) {
+				return errZipShort
+			}
 			return nil
 		}
 		fn(e)
 	}
 }
 
-// zipDirectory finds where a zip's central directory starts, and where it
-// can end at the latest (where the record saying where it is starts).
-func zipDirectory(r io.ReaderAt, size int64, b *budget) (start, end int64, err error) {
+// zipDirectory finds where a zip's central directory starts, where it can
+// end at the latest (where the record saying where it is starts), and how
+// many entries it says it holds.
+func zipDirectory(r io.ReaderAt, size int64, b *budget) (start, end int64, records uint64, err error) {
 	// The end record is in the last 1 KB, or else the last 65 KB (it can
 	// have a comment of up to 64 KB after it).
 	var buf []byte
@@ -71,10 +79,10 @@ func zipDirectory(r io.ReaderAt, size int64, b *budget) (start, end int64, err e
 		}
 		buf = make([]byte, n)
 		if err := b.take(n); err != nil {
-			return 0, 0, err
+			return 0, 0, 0, err
 		}
 		if _, err := r.ReadAt(buf, size-n); err != nil && err != io.EOF {
-			return 0, 0, err
+			return 0, 0, 0, err
 		}
 		if p := zipEndIn(buf); p >= 0 {
 			buf, endAt = buf[p:], size-n+int64(p)
@@ -85,10 +93,10 @@ func zipDirectory(r io.ReaderAt, size int64, b *budget) (start, end int64, err e
 		}
 	}
 	if endAt < 0 {
-		return 0, 0, errZipFormat
+		return 0, 0, 0, errZipFormat
 	}
 	le := binary.LittleEndian
-	records := uint64(le.Uint16(buf[10:]))
+	records = uint64(le.Uint16(buf[10:]))
 	dirSize := uint64(le.Uint32(buf[12:]))
 	dirOffset := uint64(le.Uint32(buf[16:]))
 	if records == 0xffff || dirSize == 0xffffffff || dirOffset == 0xffffffff {
@@ -97,38 +105,38 @@ func zipDirectory(r io.ReaderAt, size int64, b *budget) (start, end int64, err e
 		if endAt >= zip64LocLen {
 			loc := make([]byte, zip64LocLen)
 			if err := b.take(zip64LocLen); err != nil {
-				return 0, 0, err
+				return 0, 0, 0, err
 			}
 			if _, err := r.ReadAt(loc, endAt-zip64LocLen); err != nil {
-				return 0, 0, err
+				return 0, 0, 0, err
 			}
 			if le.Uint32(loc) == 0x07064b50 && le.Uint32(loc[4:]) == 0 && le.Uint32(loc[16:]) == 1 {
 				at := le.Uint64(loc[8:])
 				if at > 1<<62 {
-					return 0, 0, errZipFormat
+					return 0, 0, 0, errZipFormat
 				}
 				rec := make([]byte, zip64EndLen)
 				if err := b.take(zip64EndLen); err != nil {
-					return 0, 0, err
+					return 0, 0, 0, err
 				}
 				if _, err := r.ReadAt(rec, int64(at)); err != nil {
-					return 0, 0, err
+					return 0, 0, 0, err
 				}
 				if le.Uint32(rec) != 0x06064b50 {
-					return 0, 0, errZipFormat
+					return 0, 0, 0, errZipFormat
 				}
 				endAt = int64(at)
-				dirSize, dirOffset = le.Uint64(rec[40:]), le.Uint64(rec[48:])
+				records, dirSize, dirOffset = le.Uint64(rec[32:]), le.Uint64(rec[40:]), le.Uint64(rec[48:])
 			}
 		}
 	}
 	if dirSize > 1<<62 || dirOffset > 1<<62 {
-		return 0, 0, errZipFormat
+		return 0, 0, 0, errZipFormat
 	}
 	base := endAt - int64(dirSize) - int64(dirOffset)
 	start = base + int64(dirOffset)
 	if start < 0 || start >= size {
-		return 0, 0, errZipFormat
+		return 0, 0, 0, errZipFormat
 	}
 	if base > 0 && int64(dirOffset) < size {
 		// The record says data was put before the zip (a self-extracting
@@ -144,7 +152,7 @@ func zipDirectory(r io.ReaderAt, size int64, b *budget) (start, end int64, err e
 	if end < start {
 		end = size
 	}
-	return start, end, nil
+	return start, end, records, nil
 }
 
 // zipEndIn is where in b the end of central directory record is (-1: not

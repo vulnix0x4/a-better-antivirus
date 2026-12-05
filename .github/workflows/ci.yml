@@ -28,6 +28,9 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+      - name: TEMPORARY held-file evidence (removed before merge)
+        run: go test -count=1 -v -run 'TestHeld|TestStagedJunction' ./internal/autopsy/
+
       - name: Unit tests
         run: go test ./...
 
