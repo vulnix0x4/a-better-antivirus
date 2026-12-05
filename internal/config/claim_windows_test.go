@@ -50,7 +50,7 @@ func movedAside(t *testing.T, programData string) string {
 // what lockDir makes.
 func ours(t *testing.T, dir string) {
 	t.Helper()
-	h, err := openItself(dir)
+	h, err := openItself(dir, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

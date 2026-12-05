@@ -31,7 +31,7 @@ import (
 func claimDir(dir string) error {
 	var why string
 	for try := 0; try < 3; try++ {
-		h, err := openItself(dir)
+		h, err := openItself(dir, 0)
 		if errors.Is(err, os.ErrNotExist) {
 			err = makePrivateDir(dir)
 			if errors.Is(err, os.ErrExist) {
@@ -43,13 +43,22 @@ func claimDir(dir string) error {
 			return fmt.Errorf("%s: %w", dir, err)
 		}
 		why = notAdmins(h)
+		windows.CloseHandle(h)
 		if why == "" {
-			windows.CloseHandle(h)
 			return nil
 		}
-		aside := filepath.Base(dir) + ".moved-aside-" + time.Now().Format("20060102-150405")
-		err = renameHandle(h, aside)
-		windows.CloseHandle(h)
+		// Opened again to be moved (only now: ABA's own folder may be open in
+		// a program that doesn't let it be), and looked at again on that
+		// handle: what's moved is what was found wanting.
+		if h, err = openItself(dir, windows.DELETE); err == nil {
+			if why = notAdmins(h); why != "" {
+				err = renameHandle(h, filepath.Base(dir)+".moved-aside-"+time.Now().Format("20060102-150405"))
+			}
+			windows.CloseHandle(h)
+		}
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
 		if err != nil {
 			return fmt.Errorf("%s %s, and couldn't be moved aside (%w): ABA won't use it; an administrator can delete it", dir, why, err)
 		}
@@ -58,16 +67,16 @@ func claimDir(dir string) error {
 }
 
 // openItself opens p as itself (a junction or link there is opened, not
-// followed), able to rename it even where its owner denied administrators
-// that (the restore privilege).
-func openItself(p string) (windows.Handle, error) {
+// followed) to look at it, and for access (DELETE: to rename it, even where
+// its owner denied administrators that: the restore privilege).
+func openItself(p string, access uint32) (windows.Handle, error) {
 	winsec.EnablePrivilege("SeBackupPrivilege")
 	winsec.EnablePrivilege("SeRestorePrivilege")
 	u, err := windows.UTF16PtrFromString(p)
 	if err != nil {
 		return 0, err
 	}
-	return windows.CreateFile(u, windows.DELETE|windows.READ_CONTROL|windows.FILE_READ_ATTRIBUTES|windows.SYNCHRONIZE,
+	return windows.CreateFile(u, access|windows.READ_CONTROL|windows.FILE_READ_ATTRIBUTES|windows.SYNCHRONIZE,
 		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING,
 		windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
 }
