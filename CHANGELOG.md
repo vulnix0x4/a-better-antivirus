@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+**The autopsy stops listing huge archives a caught program left**
+
+- After an alert, the autopsy lists what's inside the archives the caught program left (in Temp, Downloads, on
+  the Desktop…). A program can make those as costly as it likes: a .tar.gz of a few MB that inflates to many GB, or
+  a zip or tar of hundreds of thousands of empty files (a zip's whole file list went into memory). The program is
+  frozen either way, but its report, and `aba kill`, which waits for it, could be held up for minutes. Listing now
+  has one budget per autopsy, for all its archives and the files compared by their contents together: 2 GB read
+  or inflated, 100 000 archive entries, 30 seconds. Past it the report says where ABA stopped. A zip's file list
+  is read one entry at a time.
+- Zips are opened the safe way, like every other file of the caught program's since v0.11.0 (on Windows: no
+  link followed, never waiting on a file it holds), and so are the folders the autopsy looks through. A copy of
+  the program's own file is recognised within the same budget, and only the first few addresses of a Mac
+  download's "where from" record are read.
+- Thanks to @EastWood979, who found this and proposed the limits used.
+
 ## v0.12.1
 
 **A stealer's copy running as a Windows service is frozen at once**

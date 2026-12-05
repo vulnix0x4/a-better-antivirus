@@ -5,11 +5,15 @@ import (
 	"unicode/utf16"
 )
 
+const maxBplistStrings = 8
+
 // bplistStrings returns the strings in a binary property list whose top
 // object is a string or an array of strings (macOS's "where from" attribute
-// is such a list: the download address, then the page it came from). Anything
-// else, or anything malformed, gives nil: this reads what another program
-// may have written, so every offset is checked.
+// is such a list: the download address, then the page it came from), the
+// first maxBplistStrings of them. Anything else, or anything malformed,
+// gives nil: this reads what another program may have written, so every
+// offset is checked (and an array can name one long string thousands of
+// times: hence the limit).
 func bplistStrings(b []byte) []string {
 	if len(b) < 8+32 || string(b[:8]) != "bplist00" {
 		return nil
@@ -97,7 +101,7 @@ func bplistStrings(b []byte) []string {
 		return nil
 	}
 	var out []string
-	for i := 0; i < n; i++ {
+	for i := 0; i < n && len(out) < maxBplistStrings; i++ {
 		if v, ok := str(be(b[s+i*refSize : s+(i+1)*refSize])); ok {
 			out = append(out, v)
 		}

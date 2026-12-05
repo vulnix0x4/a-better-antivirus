@@ -25,6 +25,7 @@ package autopsy
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -438,7 +439,7 @@ func Run(c Case, h Hooks) *alerts.Autopsy {
 	}
 	staged, where, mine := findStaged(dirs, since.Add(-time.Second), skip, h.EvidenceDir, func(p string) bool { return ownCode(p, code, codeDirs) }, twin)
 	a.StagedWhere = where
-	self := newSelfCopy(c.Image)
+	self := newSelfCopy(c.Image, k.budget)
 	for _, st := range staged {
 		if realFiles[st.Path] != "" {
 			continue
@@ -463,9 +464,6 @@ func Run(c Case, h Hooks) *alerts.Autopsy {
 			} else {
 				entries, more, err := k.listArchive(st.Path, kind)
 				st.Entries, st.More = entries, more
-				if err != nil {
-					st.What = "an archive ABA couldn't read all of: " + err.Error()
-				}
 				nb, nr := 0, 0
 				for _, e := range entries {
 					switch {
@@ -479,7 +477,14 @@ func Run(c Case, h Hooks) *alerts.Autopsy {
 						f.leads = append(f.leads, fmt.Sprintf("The archive %s, which appeared at %s while it ran, holds %s, %s.", st.Path, clock(st.Appeared), e.Name, e.What))
 					}
 				}
-				if st.What == "" {
+				switch {
+				case errors.Is(err, errSpent) && len(entries)+more == 0:
+					st.What = "an archive ABA didn't list: " + err.Error()
+				case errors.Is(err, errSpent):
+					st.What = fmt.Sprintf("an archive of at least %d files (%d baits, %d copies of your real files among them); ABA stopped listing it there: %v", len(entries)+more, nb, nr, err)
+				case err != nil:
+					st.What = "an archive ABA couldn't read all of: " + err.Error()
+				default:
 					st.What = fmt.Sprintf("an archive of %d files (%d baits, %d copies of your real files)", len(entries)+more, nb, nr)
 				}
 				if err == nil && more == 0 && codeDirs[paths.Key(filepath.Dir(st.Path))] && allCode(entries) {
@@ -494,7 +499,7 @@ func Run(c Case, h Hooks) *alerts.Autopsy {
 		} else {
 			size := st.Size
 			p := st.Path
-			v, what := k.classify(p, size, func() (uint32, bool) { return fileCRC(p) })
+			v, what := k.classify(p, size, func() (uint32, bool) { return fileCRC(p, k.budget) })
 			st.What = what
 			if v == isReal {
 				stName, stID, stKind := storeOfWhat(c.Stores, what)
@@ -513,6 +518,9 @@ func Run(c Case, h Hooks) *alerts.Autopsy {
 		}
 	}
 	a.Unpacked = unpackedList(mine)
+	if k.budget.out {
+		a.Notes = append(a.Notes, "ABA stopped looking into the files the program left before it was done (its archives are listed only in part): "+errSpent.Error()+". The program is frozen all the same.")
+	}
 
 	// Where it was sending: its memory, its file, its connections.
 	mem := NewScanner()

@@ -8,16 +8,17 @@ package autopsy
 
 import (
 	"archive/tar"
-	"archive/zip"
 	"bufio"
 	"bytes"
 	"compress/gzip"
+	"fmt"
 	"hash/crc32"
 	"io"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/vulnix0x4/a-better-antivirus/internal/alerts"
 	"github.com/vulnix0x4/a-better-antivirus/internal/baits"
@@ -25,6 +26,103 @@ import (
 
 // maxEntries is how many names of one archive are listed.
 const maxEntries = 500
+
+// listLimits bound what one autopsy reads of the files the caught program
+// left, to list its archives and compare files by their contents, all
+// together: an archive can be made to cost whatever its maker wants (a
+// .tar.gz that inflates to terabytes, a zip or tar of millions of empty
+// files), and the report, and `aba kill` after it, wait for the autopsy.
+// What's past them isn't listed, and the report says so.
+var listLimits = struct {
+	bytes   int64 // read from disk or inflated, data skipped over included
+	entries int   // archive entries looked at
+	time    time.Duration
+}{2 << 30, 100000, 30 * time.Second}
+
+// budget is what's left of listLimits in one autopsy.
+type budget struct {
+	bytes   int64
+	entries int
+	until   time.Time // (set at the first use)
+	out     bool      // it ran out
+}
+
+func newBudget() *budget { return &budget{bytes: listLimits.bytes, entries: listLimits.entries} }
+
+// errSpent: the budget ran out.
+var errSpent = spentError{}
+
+type spentError struct{}
+
+func (spentError) Error() string {
+	return fmt.Sprintf("ABA goes through at most %d GB, %d archive entries and %d seconds' worth of what a program left, in all",
+		listLimits.bytes>>30, listLimits.entries, int(listLimits.time/time.Second))
+}
+
+// ok says whether there's any left (errSpent if not).
+func (b *budget) ok() error {
+	if b.until.IsZero() {
+		b.until = time.Now().Add(listLimits.time)
+	}
+	if !b.out && (b.bytes <= 0 || b.entries <= 0 || !time.Now().Before(b.until)) {
+		b.out = true
+	}
+	if b.out {
+		return errSpent
+	}
+	return nil
+}
+
+// entry takes one archive entry.
+func (b *budget) entry() error {
+	if err := b.ok(); err != nil {
+		return err
+	}
+	b.entries--
+	return nil
+}
+
+// take takes n bytes that are about to be read, all or none.
+func (b *budget) take(n int64) error {
+	if err := b.ok(); err != nil {
+		return err
+	}
+	if n > b.bytes {
+		b.out = true
+		return errSpent
+	}
+	b.bytes -= n
+	return nil
+}
+
+// reader is r, each read taken from b.
+func (b *budget) reader(r io.Reader) io.Reader { return &budgetReader{r, b} }
+
+type budgetReader struct {
+	r io.Reader
+	b *budget
+}
+
+func (br *budgetReader) Read(p []byte) (int, error) {
+	if err := br.b.ok(); err != nil {
+		return 0, err
+	}
+	if int64(len(p)) > br.b.bytes {
+		p = p[:br.b.bytes]
+	}
+	n, err := br.r.Read(p)
+	br.b.bytes -= int64(n)
+	return n, err
+}
+
+// crcOf checksums what r reads (at most 1 GB), within b.
+func crcOf(r io.Reader, b *budget) (uint32, bool) {
+	h := crc32.NewIEEE()
+	if _, err := io.Copy(h, b.reader(io.LimitReader(r, 1<<30))); err != nil {
+		return 0, false
+	}
+	return h.Sum32(), true
+}
 
 // archiveKind says what kind of archive a file is, from its first bytes
 // ("" if none ABA can read; "7z" and "rar" are recognised but not read).
@@ -56,6 +154,7 @@ func archiveKind(p string) string {
 // against: the baits and the real stores' files.
 type known struct {
 	noBaitReads bool // never checksum a bait (see Case.NoBaitReads)
+	budget      *budget
 	baits       []knownFile
 	reals       []knownFile
 	stores      []baits.Store
@@ -70,7 +169,7 @@ type knownFile struct {
 }
 
 func newKnown(baitFiles map[string]string, stores []baits.Store, realFiles map[string]string) *known {
-	k := &known{stores: stores}
+	k := &known{stores: stores, budget: newBudget()}
 	for p, name := range baitFiles {
 		if fi, err := os.Stat(p); err == nil {
 			k.baits = append(k.baits, knownFile{path: p, what: name, size: fi.Size()})
@@ -84,25 +183,17 @@ func newKnown(baitFiles map[string]string, stores []baits.Store, realFiles map[s
 	return k
 }
 
-// crcOf reads a file to checksum it, at most once. A real store's file is
-// read only here, only to compare it with a copy found in what the program
-// staged, and nothing of it is kept.
-func (f *knownFile) crcOf() (uint32, bool) {
+// crcOf reads a file to checksum it, at most once, within b (the program
+// can have made a real store's file as big as it likes too). A real
+// store's file is read only here, only to compare it with a copy found in
+// what the program staged, and nothing of it is kept.
+func (f *knownFile) crcOf(b *budget) (uint32, bool) {
 	if f.crcDone {
 		return f.crc, f.crcOK
 	}
 	f.crcDone = true
-	fh, err := baits.OpenCaughtFile(f.path)
-	if err != nil {
-		return 0, false
-	}
-	defer fh.Close()
-	h := crc32.NewIEEE()
-	if _, err := io.Copy(h, io.LimitReader(fh, 1<<30)); err != nil {
-		return 0, false
-	}
-	f.crc, f.crcOK = h.Sum32(), true
-	return f.crc, true
+	f.crc, f.crcOK = fileCRC(f.path, b)
+	return f.crc, f.crcOK
 }
 
 // tailMatch: name ends with the last two parts of p ("Default/Login Data"),
@@ -162,7 +253,7 @@ func (k *known) classify(name string, size int64, crc func() (uint32, bool)) (ve
 			continue
 		}
 		if s, ok := getSum(); ok {
-			if bs, ok := b.crcOf(); ok && bs == s {
+			if bs, ok := b.crcOf(k.budget); ok && bs == s {
 				return isBait, "a bait (" + b.what + "): fake, nothing lost"
 			}
 		}
@@ -173,7 +264,7 @@ func (k *known) classify(name string, size int64, crc func() (uint32, bool)) (ve
 			continue
 		}
 		if s, ok := getSum(); ok {
-			if rs, ok := r.crcOf(); ok && rs == s {
+			if rs, ok := r.crcOf(k.budget); ok && rs == s {
 				return isReal, r.what + ": the same bytes as your real file " + r.path
 			}
 		}
@@ -199,8 +290,13 @@ func (k *known) classify(name string, size int64, crc func() (uint32, bool)) (ve
 }
 
 // listArchive lists what's in the archive at p (of kind), classifying each
-// entry. More is how many weren't listed.
+// entry. More is how many weren't listed. Listing stops where k's budget
+// runs out (errSpent).
 func (k *known) listArchive(p, kind string) (entries []alerts.ArchiveEntry, more int, err error) {
+	b := k.budget
+	if err := b.ok(); err != nil {
+		return nil, 0, err
+	}
 	add := func(name string, size int64, crc func() (uint32, bool)) {
 		if len(entries) >= maxEntries {
 			more++
@@ -209,43 +305,56 @@ func (k *known) listArchive(p, kind string) (entries []alerts.ArchiveEntry, more
 		_, what := k.classify(name, size, crc)
 		entries = append(entries, alerts.ArchiveEntry{Name: name, Size: size, What: what})
 	}
+	// The program's own file, opened the safe way (on Windows: no link, no
+	// waiting on an oplock it holds).
+	fh, err := baits.OpenCaughtFile(p)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer fh.Close()
 	switch kind {
 	case "zip":
-		zr, err := zip.OpenReader(p)
+		fi, err := fh.Stat()
 		if err != nil {
 			return nil, 0, err
 		}
-		defer zr.Close()
-		for _, f := range zr.File {
-			if f.FileInfo().IsDir() {
-				continue
+		err = zipEntries(fh, fi.Size(), b, func(e zipEntry) {
+			if e.isDir {
+				return
 			}
-			f := f
-			add(f.Name, int64(f.UncompressedSize64), func() (uint32, bool) { return f.CRC32, true })
-		}
-		return entries, more, nil
+			size := int64(e.size)
+			if size < 0 {
+				size = -1 // (no file is that big: matches nothing)
+			}
+			add(e.name, size, func() (uint32, bool) { return e.crc, true })
+		})
+		return entries, more, err
 	case "tar", "tar.gz":
-		fh, err := baits.OpenCaughtFile(p)
-		if err != nil {
-			return nil, 0, err
-		}
-		defer fh.Close()
-		var r io.Reader = bufio.NewReader(fh)
+		// Both what's read from disk and what it inflates to count: a
+		// .tar.gz can inflate a thousand times, and a gzip of empty parts
+		// inflates to nothing.
+		var r io.Reader = bufio.NewReader(b.reader(fh))
 		if kind == "tar.gz" {
 			gz, err := gzip.NewReader(r)
 			if err != nil {
 				return nil, 0, err
 			}
 			defer gz.Close()
-			r = gz
+			r = b.reader(gz)
 		}
 		tr := tar.NewReader(r)
 		for {
+			if err := b.entry(); err != nil {
+				return entries, more, err
+			}
 			h, err := tr.Next()
 			if err == io.EOF {
 				return entries, more, nil
 			}
 			if err != nil {
+				if b.out {
+					err = errSpent
+				}
 				return entries, more, err
 			}
 			if h.Typeflag != tar.TypeReg && h.Typeflag != tar.TypeRegA {
@@ -258,11 +367,7 @@ func (k *known) listArchive(p, kind string) (entries []alerts.ArchiveEntry, more
 				if !k.sizeKnown(size) {
 					return 0, false
 				}
-				c := crc32.NewIEEE()
-				if _, err := io.Copy(c, io.LimitReader(tr, 1<<30)); err != nil {
-					return 0, false
-				}
-				return c.Sum32(), true
+				return crcOf(tr, b)
 			})
 		}
 	}
@@ -283,16 +388,15 @@ func (k *known) sizeKnown(n int64) bool {
 	return false
 }
 
-// fileCRC checksums a loose file (at most 1 GB of it).
-func fileCRC(p string) (uint32, bool) {
+// fileCRC checksums a file (at most 1 GB of it), within b.
+func fileCRC(p string, b *budget) (uint32, bool) {
+	if b.ok() != nil {
+		return 0, false
+	}
 	f, err := baits.OpenCaughtFile(p)
 	if err != nil {
 		return 0, false
 	}
 	defer f.Close()
-	h := crc32.NewIEEE()
-	if _, err := io.Copy(h, io.LimitReader(f, 1<<30)); err != nil {
-		return 0, false
-	}
-	return h.Sum32(), true
+	return crcOf(f, b)
 }

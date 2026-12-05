@@ -109,3 +109,59 @@ func TestWhere(t *testing.T) {
 		}
 	}
 }
+
+// An array naming one long string thousands of times (what fits in the
+// attribute's 8 KB): only the first few are made.
+func TestBplistStringsRepeated(t *testing.T) {
+	got := bplistStrings(repeatRefs(t, strings.Repeat("a", 4000), 4000))
+	if len(got) != maxBplistStrings {
+		t.Fatalf("%d strings", len(got))
+	}
+}
+
+// repeatRefs is a property list of one ASCII string s and an array (the
+// top object) that names it n times.
+func repeatRefs(t *testing.T, s string, n int) []byte {
+	t.Helper()
+	b := []byte("bplist00")
+	strAt := len(b)
+	b = append(b, 0x5f, 0x11, byte(len(s)>>8), byte(len(s)))
+	b = append(b, s...)
+	arrAt := len(b)
+	b = append(b, 0xaf, 0x11, byte(n>>8), byte(n))
+	for i := 0; i < n; i++ {
+		b = append(b, 0) // object 0: the string
+	}
+	table := len(b)
+	b = binary.BigEndian.AppendUint16(b, uint16(strAt))
+	b = binary.BigEndian.AppendUint16(b, uint16(arrAt))
+	trailer := make([]byte, 32)
+	trailer[6], trailer[7] = 2, 1
+	binary.BigEndian.PutUint64(trailer[8:], 2)
+	binary.BigEndian.PutUint64(trailer[16:], 1)
+	binary.BigEndian.PutUint64(trailer[24:], uint64(table))
+	return append(b, trailer...)
+}
+
+// FuzzBplistStrings: what another program wrote never panics, and gives at
+// most a few strings, none longer than the input. Run it for longer with
+// go test -fuzz FuzzBplistStrings ./internal/origin.
+func FuzzBplistStrings(f *testing.F) {
+	f.Add(encodeBplist([]string{"https://a.example/x", "https://b.example/y"}, false))
+	f.Add(encodeBplist([]string{"https://a.example/x"}, true))
+	f.Add(encodeBplist([]string{"https://example.net/download/café"}, false))
+	f.Fuzz(func(t *testing.T, b []byte) {
+		if len(b) > 8<<10 {
+			return // (the attribute is read 8 KB at most)
+		}
+		got := bplistStrings(b)
+		if len(got) > maxBplistStrings {
+			t.Fatalf("%d strings", len(got))
+		}
+		for _, s := range got {
+			if len(s) > 3*len(b) {
+				t.Fatalf("a string of %d bytes from %d", len(s), len(b))
+			}
+		}
+	})
+}

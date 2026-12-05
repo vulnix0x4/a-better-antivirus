@@ -159,7 +159,7 @@ func openFor(path string, attrsOnly bool) (h windows.Handle, fi windows.ByHandle
 		// part at a time, each relative to the last, letting those
 		// through and nothing else.
 		var skip string
-		if h, skip, err = walkOpen(r, rest); skip != "" {
+		if h, skip, err = walkOpen(r, rest, windows.FILE_NON_DIRECTORY_FILE); skip != "" {
 			return 0, fi, skip, false, false
 		}
 	}
@@ -226,14 +226,15 @@ var errNotSame = errors.New("not the same file")
 // one before, following nothing: a part that's a link (a junction, a
 // symbolic link, a mount point: a name-surrogate reparse point) stops it
 // (skip says so); cloud folders and filtered files (WOF) don't. err is the
-// last open's.
-func walkOpen(root windows.Handle, rest string) (h windows.Handle, skip string, err error) {
+// last open's; last are the last part's open options (a file's or a
+// folder's).
+func walkOpen(root windows.Handle, rest string, last uint32) (h windows.Handle, skip string, err error) {
 	parts := strings.Split(rest, `\`)
 	cur := root
 	for i, part := range parts {
 		opts := uint32(0)
 		if i == len(parts)-1 {
-			opts = windows.FILE_NON_DIRECTORY_FILE
+			opts = last
 		}
 		next, err := ntOpenOpts(cur, part, windows.FILE_READ_ATTRIBUTES, opts)
 		if cur != root {
@@ -641,6 +642,77 @@ func OpenRead(path string) (*os.File, error) {
 		return nil, &os.PathError{Op: "open", Path: path, Err: err}
 	}
 	return os.NewFile(uintptr(rh), path), nil
+}
+
+// OpenDir opens the folder at path to list it, the way OpenRead opens a
+// file: a local drive only, no link followed (cloud folders are let
+// through, as Look lets them), never waiting on someone's oplock. A program
+// can hold an oplock on a folder too (read-handle, with delete access): a
+// plain open that doesn't share delete (Go's os.Open) waits for it to let
+// go, which a frozen program never does.
+func OpenDir(path string) (*os.File, error) {
+	root, rest, ok := split(path)
+	if !ok {
+		return nil, &os.PathError{Op: "open", Path: path, Err: errors.New(NotLocalWord(path))}
+	}
+	r, err := rootOf(root)
+	if err != nil {
+		return nil, &os.PathError{Op: "open", Path: path, Err: errors.New(SkipNoDrive)}
+	}
+	defer windows.CloseHandle(r)
+	h, err := ntOpenOpts(r, rest, windows.FILE_READ_ATTRIBUTES, windows.FILE_DIRECTORY_FILE)
+	if errors.Is(err, windows.STATUS_REPARSE_POINT_ENCOUNTERED) {
+		var skip string
+		if h, skip, err = walkOpen(r, rest, windows.FILE_DIRECTORY_FILE); skip != "" {
+			return nil, &os.PathError{Op: "open", Path: path, Err: errors.New(skip)}
+		}
+	}
+	return listable(h, path, err)
+}
+
+// OpenDirAt opens the folder name in the folder open as dir (see OpenDir),
+// to list it: by that handle, so nothing on the way can have been swapped
+// for a link since dir was opened.
+func OpenDirAt(dir *os.File, name string) (*os.File, error) {
+	p := filepath.Join(dir.Name(), name)
+	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `\/:`) {
+		return nil, &os.PathError{Op: "open", Path: p, Err: os.ErrInvalid}
+	}
+	h, err := ntOpenOpts(windows.Handle(dir.Fd()), name, windows.FILE_READ_ATTRIBUTES, windows.FILE_DIRECTORY_FILE)
+	return listable(h, p, err)
+}
+
+// listable checks that h (the folder at path, opened for its attributes,
+// as err says) is no link, and opens it again through h to list it.
+func listable(h windows.Handle, path string, err error) (*os.File, error) {
+	fail := func(why string) (*os.File, error) {
+		return nil, &os.PathError{Op: "open", Path: path, Err: errors.New(why)}
+	}
+	switch {
+	case errors.Is(err, errHeld):
+		return fail(SkipHeld)
+	case errors.Is(err, windows.STATUS_OBJECT_NAME_NOT_FOUND), errors.Is(err, windows.STATUS_OBJECT_PATH_NOT_FOUND):
+		return nil, &os.PathError{Op: "open", Path: path, Err: os.ErrNotExist}
+	case errors.Is(err, windows.STATUS_REPARSE_POINT_ENCOUNTERED):
+		return fail(SkipLink)
+	case err != nil:
+		return nil, &os.PathError{Op: "open", Path: path, Err: err}
+	}
+	defer windows.CloseHandle(h)
+	if tag := tagOf(h); tag != 0 && !placeholderTag(tag) && linkTag(tag) {
+		return fail(SkipLink)
+	}
+	if t, _ := windows.GetFileType(h); t != windows.FILE_TYPE_DISK {
+		return fail(SkipNotFile)
+	}
+	lh, err := ntOpenOpts(h, "", windows.FILE_LIST_DIRECTORY|windows.FILE_READ_ATTRIBUTES, windows.FILE_DIRECTORY_FILE)
+	switch {
+	case errors.Is(err, errHeld):
+		return fail(SkipHeld)
+	case err != nil:
+		return nil, &os.PathError{Op: "open", Path: path, Err: err}
+	}
+	return os.NewFile(uintptr(lh), path), nil
 }
 
 // FinalPath is the kernel's name for the plain file at path

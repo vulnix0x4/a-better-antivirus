@@ -39,8 +39,13 @@ func findStaged(dirs []Dir, since time.Time, skip map[string]bool, evidence stri
 	mine = map[string]*alerts.Unpacked{}
 	visited := 0
 	done := map[string]bool{}
-	var walk func(dir string, depth int)
-	walk = func(dir string, depth int) {
+	// Folders are opened by handle, each through the one above it (see
+	// openStagingDir, openSubdir): never through a link, never waiting on
+	// the caught program (an oplock it holds on a folder; a pipe in the
+	// place of one).
+	var walk func(dir string, f *os.File, depth int)
+	walk = func(dir string, f *os.File, depth int) {
+		defer f.Close()
 		if visited >= maxVisit || done[paths.Key(dir)] {
 			return
 		}
@@ -51,15 +56,7 @@ func findStaged(dirs []Dir, since time.Time, skip map[string]bool, evidence stri
 		if paths.Same(dir, paths.DataDir()) || paths.Under(dir, paths.DataDir()) {
 			return
 		}
-		if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-			return // (not a pipe made to look like a folder: opening one would wait forever)
-		}
-		f, err := os.Open(dir)
-		if err != nil {
-			return
-		}
 		entries, _ := f.ReadDir(maxPerDir)
-		f.Close()
 		for _, e := range entries {
 			visited++
 			if visited >= maxVisit {
@@ -71,7 +68,9 @@ func findStaged(dirs []Dir, since time.Time, skip map[string]bool, evidence stri
 			}
 			if e.IsDir() {
 				if depth > 0 {
-					walk(p, depth-1)
+					if sub, err := openSubdir(f, e.Name()); err == nil {
+						walk(p, sub, depth-1)
+					}
 				}
 				continue
 			}
@@ -108,13 +107,14 @@ func findStaged(dirs []Dir, since time.Time, skip map[string]bool, evidence stri
 		if d.Path == "" {
 			continue
 		}
-		if _, err := os.Stat(d.Path); err != nil {
+		f, err := openStagingDir(d.Path)
+		if err != nil {
 			continue
 		}
 		if !done[paths.Key(d.Path)] {
 			where = append(where, d.Path)
 		}
-		walk(d.Path, d.Depth)
+		walk(d.Path, f, d.Depth)
 	}
 	sortStaged(out)
 	return out, where, mine
@@ -189,17 +189,21 @@ func unpackedList(mine map[string]*alerts.Unpacked) []alerts.Unpacked {
 }
 
 // selfCopy recognises a copy of the program's own file (by size, then
-// checksum), e.g. one it put in a startup folder.
+// checksum), e.g. one it put in a startup folder. What it reads counts
+// against the autopsy's budget: the program chooses its own size, and can
+// leave hundreds of files of that size (empty, sparse ones cost it
+// nothing).
 type selfCopy struct {
-	path string
-	size int64
-	crc  uint32
-	done bool
-	ok   bool
+	path   string
+	size   int64
+	crc    uint32
+	done   bool
+	ok     bool
+	budget *budget
 }
 
-func newSelfCopy(image string) *selfCopy {
-	s := &selfCopy{path: image, size: -1}
+func newSelfCopy(image string, b *budget) *selfCopy {
+	s := &selfCopy{path: image, size: -1, budget: b}
 	if image == "" {
 		return s
 	}
@@ -215,11 +219,11 @@ func (s *selfCopy) is(p string, size int64) bool {
 	}
 	if !s.done {
 		s.done = true
-		s.crc, s.ok = fileCRC(s.path)
+		s.crc, s.ok = fileCRC(s.path, s.budget)
 	}
 	if !s.ok {
 		return false
 	}
-	c, ok := fileCRC(p)
+	c, ok := fileCRC(p, s.budget)
 	return ok && c == s.crc
 }
