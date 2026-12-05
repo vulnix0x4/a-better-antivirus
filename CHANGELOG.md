@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.12.1
 
 **A stealer's copy running as a Windows service is frozen at once**
 
