@@ -917,6 +917,34 @@ func TestEventLogPathDoesNotDoubleFreezeInstantCatch(t *testing.T) {
 	}
 }
 
+// Windows hands an ended process's number to the next one within seconds.
+// A process the instant path froze (and that was then killed) mustn't make
+// the next program with its number count as handled already: in CI a link
+// reader got the number of the reader killed 11 s before, and its read
+// through a hard link raised no alert at all.
+func TestClaimIsntInheritedByAReusedPID(t *testing.T) {
+	e, f := setup("balanced")
+	img := `C:\Users\bob\AppData\Local\Temp\x\stealer.exe`
+	f.images[100] = img
+	f.created = map[uint32]int64{100: 1111}
+	if !e.DecideInstant(100, desktopBait) {
+		t.Fatal("should be claimed and frozen by the instant path")
+	}
+	e.HandleOpen(100, desktopBait, time.Now(), []uint32{100})
+	// Killed; another program starts and gets the same number.
+	f.created[100] = 2222
+	f.suspended = nil
+	e.HandleAccess(ev(100, img, desktopBait, 1))
+	if len(f.saved) != 2 || len(f.suspended) != 1 {
+		t.Fatalf("the new process was taken for the one already caught: alerts=%d suspended=%v", len(f.saved), f.suspended)
+	}
+	// And its own instant decision isn't refused as "already being handled".
+	f.created[100] = 3333
+	if ok, why := e.DecideInstantWhy(100, desktopBait); !ok {
+		t.Fatalf("a third process with the number wasn't decided on its own: %s", why)
+	}
+}
+
 func TestInstantSkipsSelf(t *testing.T) {
 	e, f := setup("balanced")
 	f.images[100] = `D:\a\build\dist\aba.exe` // ABA's own CLI run from a build folder (CI hang)
@@ -1056,7 +1084,7 @@ func TestInstantRefreezeIsTracked(t *testing.T) {
 	e.HandleOpen(100, desktopBait, time.Now(), []uint32{100})
 	f.state.Frozen = nil // user resumed it (`aba resume`), a while later
 	e.mu.Lock()
-	e.claimed[100] = time.Now().Add(-claimDedupe)
+	e.claimed[100] = pidMark{at: time.Now().Add(-claimDedupe)}
 	e.mu.Unlock()
 	e.DecideInstant(100, desktopBait)
 	e.HandleOpen(100, `C:\Users\bob\AppData\Roaming\discord\Local Storage\leveldb\000005.ldb`, time.Now(), []uint32{100})

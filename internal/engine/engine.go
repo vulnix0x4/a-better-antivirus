@@ -177,14 +177,14 @@ type Engine struct {
 	index       map[string]string // lower path -> bait id
 	baitNames   map[string]string
 	incidents   map[uint32]*incident
-	claimed     map[uint32]time.Time        // PIDs the instant path is handling
+	claimed     map[uint32]pidMark          // PIDs the instant path is handling
 	seen        map[string]time.Time        // program|bait -> last notification, for alerts with no action
 	touched     map[uint32]*sweep           // baits each process opened recently
 	wrecked     map[uint32]*sweep           // folders each process rewrote document baits in recently
 	sids        map[uint32]string           // account a process read baits as (detect.Access.UserID), as the watcher reported it
 	pending     map[uint32]chan struct{}    // instant decisions in progress
 	later       map[uint32][]alerts.BaitHit // what a program caught in its open went on to do, until its alert is on record
-	eventFrozen map[uint32]time.Time        // processes the event-log path froze
+	eventFrozen map[uint32]pidMark          // processes the event-log path froze
 	marks       map[uint32]mark             // processes seen using a trick to dodge detection
 	team        []teamRead                  // recent bait reads by anyone, for sweeps split over several processes
 	ownDeletes  map[string]ownDel           // bait ID -> when its person deleted it themselves (see ownDelete)
@@ -293,9 +293,9 @@ func PhoneToo(a *alerts.Alert, min config.Tier) bool {
 const window = 2 * time.Minute
 
 func New(ops Ops, selfPID uint32) *Engine {
-	return &Engine{Ops: ops, SelfPID: selfPID, incidents: map[uint32]*incident{}, claimed: map[uint32]time.Time{},
+	return &Engine{Ops: ops, SelfPID: selfPID, incidents: map[uint32]*incident{}, claimed: map[uint32]pidMark{},
 		seen: map[string]time.Time{}, touched: map[uint32]*sweep{}, wrecked: map[uint32]*sweep{}, sids: map[uint32]string{},
-		pending: map[uint32]chan struct{}{}, later: map[uint32][]alerts.BaitHit{}, eventFrozen: map[uint32]time.Time{}, marks: map[uint32]mark{},
+		pending: map[uint32]chan struct{}{}, later: map[uint32][]alerts.BaitHit{}, eventFrozen: map[uint32]pidMark{}, marks: map[uint32]mark{},
 		hosts: map[uint32]hostSeen{}, hostLocks: map[string]*hostLock{}, roots: map[uint32][]uint32{}, adoptWait: adoptWait, takeWait: takeWait,
 		detailsWait: detailsWait, stepWait: stepWait, snapWait: snapshotWait,
 		ownDeletes: map[string]ownDel{}}
@@ -628,15 +628,16 @@ const claimDedupe = 2 * time.Second
 // Exactly one of the two paths may freeze a process: Windows stacks
 // suspensions, so a double freeze leaves it suspended after one unfreeze.
 func (e *Engine) beginDecision(pid uint32) func(claimed bool) {
+	ct := e.Ops.CreateTime(pid)
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.pending[pid] != nil {
 		return nil
 	}
-	if t, ok := e.claimed[pid]; ok && time.Since(t) < claimDedupe {
+	if e.claimed[pid].of(ct, claimDedupe) {
 		return nil
 	}
-	if t, ok := e.eventFrozen[pid]; ok && time.Since(t) < window {
+	if e.eventFrozen[pid].of(ct, window) {
 		return nil
 	}
 	ch := make(chan struct{})
@@ -644,7 +645,7 @@ func (e *Engine) beginDecision(pid uint32) func(claimed bool) {
 	return func(claimed bool) {
 		e.mu.Lock()
 		if claimed {
-			e.claimed[pid] = time.Now()
+			e.claimed[pid] = pidMark{time.Now(), ct}
 		}
 		if e.pending[pid] == ch {
 			delete(e.pending, pid)
@@ -670,47 +671,60 @@ func (e *Engine) waitDecision(pid uint32) {
 // ownFreeze is the event-log path asking to freeze pid itself: false if the
 // instant path is deciding about it or has claimed it.
 func (e *Engine) ownFreeze(pid uint32) bool {
+	ct := e.Ops.CreateTime(pid)
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.pending[pid] != nil {
 		return false
 	}
-	if t, ok := e.claimed[pid]; ok && time.Since(t) < window {
+	if e.claimed[pid].of(ct, window) {
 		return false
 	}
-	for p, t := range e.eventFrozen {
-		if time.Since(t) > window {
+	for p, m := range e.eventFrozen {
+		if time.Since(m.at) > window {
 			delete(e.eventFrozen, p)
 		}
 	}
-	e.eventFrozen[pid] = time.Now()
+	e.eventFrozen[pid] = pidMark{time.Now(), ct}
 	return true
+}
+
+// pidMark is a mark on a process: when it was made, and when the process
+// started (0: not known). Windows hands an ended process's number to the
+// next one within seconds: a mark is only that process's.
+type pidMark struct {
+	at time.Time
+	ct int64
+}
+
+// of reports whether m is a mark made within d on the process that started
+// at ct (a number reused by another process since doesn't carry it).
+func (m pidMark) of(ct int64, d time.Duration) bool {
+	return !m.at.IsZero() && time.Since(m.at) < d && (m.ct == 0 || ct == 0 || m.ct == ct)
 }
 
 // instantOwns reports whether the instant path is deciding about pid or
 // has claimed it (frozen it, and is reporting it).
 func (e *Engine) instantOwns(pid uint32) bool {
+	ct := e.Ops.CreateTime(pid)
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.pending[pid] != nil {
-		return true
-	}
-	t, ok := e.claimed[pid]
-	return ok && time.Since(t) < window
+	return e.pending[pid] != nil || e.claimed[pid].of(ct, window)
 }
 
 // claim marks pid as handled by the instant path, so the event-log path (which
 // fires a moment later for the same read) doesn't freeze it a second time:
 // Windows stacks suspensions, so a double freeze would need two unfreezes.
 func (e *Engine) claim(pid uint32) {
+	ct := e.Ops.CreateTime(pid)
 	e.mu.Lock()
 	now := time.Now()
-	for p, t := range e.claimed {
-		if now.Sub(t) > window {
+	for p, m := range e.claimed {
+		if now.Sub(m.at) > window {
 			delete(e.claimed, p) // expired claims
 		}
 	}
-	e.claimed[pid] = now
+	e.claimed[pid] = pidMark{now, ct}
 	e.mu.Unlock()
 }
 
@@ -807,11 +821,16 @@ func (e *Engine) HandleAccess(oa *detect.Access) {
 // already frozen by the instant path, the moment it opened the bait.
 func (e *Engine) handle(oa *detect.Access, preFrozen []uint32) {
 	instant := preFrozen != nil
+	// (A claim on an earlier process the watcher's PID belonged to, ended
+	// since, isn't this one's: see pidMark.)
 	claimedNow := func() bool {
+		ct := oa.Created
+		if ct == 0 {
+			ct = e.Ops.CreateTime(oa.PID)
+		}
 		e.mu.Lock()
-		t, ok := e.claimed[oa.PID]
-		e.mu.Unlock()
-		return ok && time.Since(t) < window
+		defer e.mu.Unlock()
+		return e.claimed[oa.PID].of(ct, window)
 	}
 	// tryFreeze: the event-log path may freeze only what the instant path
 	// isn't freezing (a decision in progress is waited for).
