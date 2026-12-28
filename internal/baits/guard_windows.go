@@ -346,23 +346,41 @@ func (f *bfs) dirs(r fsRoot, parts []string, mkdir bool) (h windows.Handle, made
 			disposition = windows.FILE_OPEN_IF
 		}
 		next, info, err := ntOpen(h, part, windows.FILE_TRAVERSE, disposition, windows.FILE_DIRECTORY_FILE, false)
-		windows.CloseHandle(h)
-		switch {
-		case err != nil && mkdir && own && errors.Is(err, os.ErrNotExist):
-			return 0, made, fmt.Errorf("%s %w (%w)", cur, ErrNoUserFolder, err)
-		case err != nil && mkdir && refusedErrno(err):
-			return 0, made, refusal{fmt.Errorf("%s: %w", cur, err)}
-		case err != nil:
+		if err != nil {
+			windows.CloseHandle(h)
+			switch {
+			case mkdir && own && errors.Is(err, os.ErrNotExist):
+				return 0, made, fmt.Errorf("%s %w (%w)", cur, ErrNoUserFolder, err)
+			case mkdir && refusedErrno(err):
+				return 0, made, refusal{fmt.Errorf("%s: %w", cur, err)}
+			}
 			return 0, made, fmt.Errorf("%s: %w", cur, err)
 		}
-		h = next
 		if info == fileCreated {
 			made = append(made, cur)
 		}
-		if err := noRedirect(h, cur); err != nil {
-			windows.CloseHandle(h)
-			return 0, made, err
+		if rerr := noRedirect(next, cur); rerr != nil {
+			if !f.ownLink(cur) {
+				windows.CloseHandle(next)
+				windows.CloseHandle(h)
+				return 0, made, rerr
+			}
+			// Documents is a link: follow it, but only to a target that checks out.
+			windows.CloseHandle(next)
+			followed, _, ferr := ntOpen(h, part, windows.FILE_TRAVERSE|windows.READ_CONTROL, windows.FILE_OPEN, windows.FILE_DIRECTORY_FILE, true)
+			if ferr != nil {
+				windows.CloseHandle(h)
+				return 0, made, fmt.Errorf("%s: %w", cur, ferr)
+			}
+			if verr := f.linkTargetOK(followed, cur); verr != nil {
+				windows.CloseHandle(followed)
+				windows.CloseHandle(h)
+				return 0, made, verr
+			}
+			next = followed
 		}
+		windows.CloseHandle(h)
+		h = next
 	}
 	return h, made, nil
 }
@@ -1132,4 +1150,42 @@ func RemoveChildTree(root, name string) (bool, error) {
 		return true, fmt.Errorf("%s: %w", cp, err)
 	}
 	return true, nil
+}
+
+// ownLink: p is one of the person's own folders (Desktop, Documents, Downloads),
+// by the paths Windows gave or by name directly under their profile.
+func (f *bfs) ownLink(p string) bool {
+	for _, d := range f.own {
+		if parts, ok := below(p, d); ok && len(parts) == 0 {
+			return true
+		}
+	}
+	if len(f.roots) > 0 {
+		if parts, ok := below(p, f.roots[0].path); ok && len(parts) == 1 {
+			switch strings.ToLower(parts[0]) {
+			case "documents", "desktop", "downloads":
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// linkTargetOK: where one of the person's own folders leads (h is the opened
+// target) is theirs, or is the root of a drive other than the system drive.
+func (f *bfs) linkTargetOK(h windows.Handle, p string) error {
+	buf := make([]uint16, 1024)
+	n, err := windows.GetFinalPathNameByHandle(h, &buf[0], uint32(len(buf)), 0)
+	if err != nil || int(n) >= len(buf) {
+		return fmt.Errorf("%s %w: couldn't tell where it leads", p, ErrRedirect)
+	}
+	target := strings.TrimPrefix(windows.UTF16ToString(buf[:n]), `\\?\`)
+	if f.ownedByPerson(h) {
+		return nil
+	}
+	sys := os.Getenv("SystemDrive")
+	if len(target) == 3 && target[1] == ':' && target[2] == '\\' && !strings.EqualFold(target[:2], sys) {
+		return nil
+	}
+	return fmt.Errorf("%s %w (to %s): ABA only follows it to a folder of yours or another drive's root", p, ErrRedirect, target)
 }
