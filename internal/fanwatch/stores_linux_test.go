@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // How late the real-data guard hears of a read on Linux (realdata-fast,
@@ -130,6 +132,13 @@ func TestStoresKnowAFileByAnyName(t *testing.T) {
 		got = append(got, o.Path)
 		if o.Alias != "" {
 			aliases[o.Alias] = o.Path
+		}
+		as := o.Path
+		if o.Alias != "" {
+			as = o.Alias
+		}
+		if id, _, ok := idOf(unix.AT_FDCWD, as); ok && (o.Dev != id.dev || o.Ino != id.ino) {
+			t.Errorf("%s: said to be file %d:%d, is %d:%d", as, o.Dev, o.Ino, id.dev, id.ino)
 		}
 		mu.Unlock()
 	}

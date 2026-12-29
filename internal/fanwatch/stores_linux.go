@@ -45,8 +45,10 @@ type StoreOpen struct {
 	// Alias is the name it was opened by when that isn't Path (a hard
 	// link, the file or its folder renamed since).
 	Alias string
-	PID   uint32 // 0 if the kernel couldn't name the opener (another PID namespace)
-	At    time.Time
+	// Dev and Ino are the file opened, whatever its name (0: not known).
+	Dev, Ino uint64
+	PID      uint32 // 0 if the kernel couldn't name the opener (another PID namespace)
+	At       time.Time
 }
 
 // Stores watches the folders of the real stores.
@@ -277,8 +279,8 @@ func (s *Stores) Run() {
 				continue
 			}
 			if pid != self && s.OnOpen != nil {
-				if p, alias := s.pathOf(int(fd)); p != "" {
-					op := StoreOpen{Path: p, Alias: alias, At: now}
+				if p, alias, id := s.pathOf(int(fd)); p != "" {
+					op := StoreOpen{Path: p, Alias: alias, Dev: id.dev, Ino: id.ino, At: now}
 					if pid > 0 {
 						op.PID = uint32(pid)
 					}
@@ -342,22 +344,23 @@ func (s *Stores) markNew(path string, now time.Time) bool {
 // name made elsewhere, renamed since), the marked file's own; a file in a
 // watched folder that was renamed, under the folder's watched name. An open
 // of a store file's own name that is another file than the marked one (made
-// anew) marks the new one.
-func (s *Stores) pathOf(fd int) (path, alias string) {
-	path, opened := s.pathAs(fd)
+// anew) marks the new one. id is which file it is (zero: not known).
+func (s *Stores) pathOf(fd int) (path, alias string, id fileID) {
+	id, _, idOK := idOf(fd, "") // (the descriptor the kernel gave: no open, no path walk)
+	path, opened := s.pathAs(fd, id, idOK)
 	if path != opened {
 		alias = opened
 	}
-	return path, alias
+	return path, alias, id
 }
 
-// pathAs is pathOf, and the name the descriptor was opened by.
-func (s *Stores) pathAs(fd int) (string, string) {
+// pathAs is pathOf for the file id (idOK: known), and the name the descriptor
+// was opened by.
+func (s *Stores) pathAs(fd int, id fileID, idOK bool) (string, string) {
 	p, err := os.Readlink("/proc/self/fd/" + strconv.Itoa(fd))
 	if err != nil {
 		return "", ""
 	}
-	id, _, idOK := idOf(fd, "") // (the descriptor the kernel gave: no open, no path walk)
 	now := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()

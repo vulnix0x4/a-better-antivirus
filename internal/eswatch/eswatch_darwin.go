@@ -78,7 +78,9 @@ type Event struct {
 	// or a renamed bait now is.
 	Path  string
 	Alias string
-	Proc  Process
+	// Dev and Ino are the file read, whatever its name (0: not said).
+	Dev, Ino uint64
+	Proc     Process
 }
 
 // Exec is one program started.
@@ -974,7 +976,7 @@ func (e *rawEvent) touches(got time.Time, baitOf func(string) (string, string, b
 		out = append(out, ev)
 	}
 	for kind, raw := range e.Event {
-		base.Kind = kind
+		base.Kind, base.Dev, base.Ino = kind, 0, 0
 		var x map[string]json.RawMessage
 		if json.Unmarshal(raw, &x) != nil {
 			continue
@@ -985,11 +987,13 @@ func (e *rawEvent) touches(got time.Time, baitOf func(string) (string, string, b
 			json.Unmarshal(x["fflag"], &flag)
 			switch {
 			case flag&0x1 != 0: // FREAD
+				base.Dev, base.Ino = idOf(x["file"])
 				add(Read, pathOf(x["file"]), "")
 			case flag&0x2 != 0: // FWRITE alone: what ransomware and wipers ask for
 				add(Write, pathOf(x["file"]), "")
 			}
 		case "clone", "copyfile":
+			base.Dev, base.Ino = idOf(x["source"])
 			add(Read, pathOf(x["source"]), "")
 		case "link":
 			var dir file
@@ -1142,6 +1146,15 @@ func pathOf(raw json.RawMessage) string {
 		return ""
 	}
 	return f.Path
+}
+
+// idOf is which file raw is (0, 0 when its stat isn't there).
+func idOf(raw json.RawMessage) (dev, ino uint64) {
+	var f file
+	if len(raw) == 0 || json.Unmarshal(raw, &f) != nil || f.Stat == nil {
+		return 0, 0
+	}
+	return uint64(f.Stat.Dev), f.Stat.Ino
 }
 
 func renameTarget(raw json.RawMessage) string {

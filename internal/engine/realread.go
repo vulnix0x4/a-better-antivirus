@@ -197,6 +197,22 @@ func (e *Engine) HandleRealRead(oa *detect.Access) {
 		e.Ops.Logf("%s (pid %d) read %s (%s): %s, keeping its own passwords in the keychain: never judged", image, oa.PID, oa.Path, oa.Real.Name, why)
 		return
 	}
+	if oa.Real.Dev == "npm" && !untrusted && npmrcWithin(oa, npmrcNoToken) {
+		// (The blocklist asked by itself: a high alert's verdict can be about
+		// what started the program instead, and not say so.)
+		sig := e.verifyRunning(oa.PID, image)
+		_, blocked := cls.Blocked(image, oa.PID, &sig)
+		if v := cls.Final(image, oa.PID, ref, sig); !blocked && !v.Blocked && !v.HighAlert && v.Known == "" && v.Untrusted == nil {
+			// (Its next read of the file is looked into again. One heard
+			// while ABA looked was dropped as already heard: so the file must
+			// be the same, untouched, after it's forgotten too.)
+			e.realForget(oa.PID, oa.Real.First)
+			if npmrcWithin(oa, npmrcSame) {
+				e.Ops.Logf("%s (pid %d) read %s (%s): no credential in it: not counted, never judged", image, oa.PID, oa.Path, oa.Real.Name)
+				return
+			}
+		}
+	}
 	if oa.Real.Dev != "" {
 		sig := e.verifyRunning(oa.PID, image) // (the running program: candidate 4, step 7)
 		if own := e.devOwnerOf(cls, oa.Real.Dev, oa.PID, image, sig, oa.Path); own.why != "" {

@@ -443,6 +443,13 @@ type RealStore struct {
 	// DevKind: "ssh", "aws", "gcloud"…), "" for a browser's, wallet's,
 	// chat app's or the system's password store.
 	Dev string
+	// First is what the read is known by for the engine's RealFirst. As is
+	// the name the file was opened by when that isn't the store's own (a hard
+	// link, renamed since), and FileDev and FileIno which file it was,
+	// whatever its name (0: not known).
+	First            string
+	As               string
+	FileDev, FileIno uint64
 	// In is the browser a wallet add-on's data is in ("Chrome"): then Name
 	// is the wallet ("your Phantom wallet") and Kind a wallet's, though the
 	// files are the browser's (ID). "" for everything else.

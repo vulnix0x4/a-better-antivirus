@@ -64,6 +64,11 @@ func TestStoreReadByAnotherName(t *testing.T) {
 		case want != "" && (len(got) != 1 || got[0].Path != want || got[0].Proc.PID != 4242):
 			t.Errorf("%s: reported %+v, want %s", what, got, want)
 		}
+		for _, e := range got {
+			if e.Ino == 0 || e.Dev == 0 || !strings.Contains(line, fmt.Sprintf(`"st_ino":%d,`, e.Ino)) {
+				t.Errorf("%s: which file it was isn't said: %+v", what, e)
+			}
+		}
 	}
 
 	read("its own name", esRead(esFile(t, ld)), ld)

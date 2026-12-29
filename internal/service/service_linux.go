@@ -458,6 +458,11 @@ func (s *server) watchStores(stores []baits.Store) (why, gap map[string]string) 
 	return why, gap
 }
 
+// openOf is o for the flight recorder.
+func openOf(o fanwatch.StoreOpen) recorder.Open {
+	return recorder.Open{At: o.At, Path: o.Path, PID: o.PID, Alias: o.Alias, Dev: o.Dev, Ino: o.Ino}
+}
+
 // onStoreOpen gets every open of a file in a real store's folder (the
 // recorder picks out which are the store's), for the flight recorder.
 func (s *server) onStoreOpen(o fanwatch.StoreOpen) {
@@ -465,7 +470,7 @@ func (s *server) onStoreOpen(o fanwatch.StoreOpen) {
 	if !ok {
 		return // another file in the same folder (a browser's history, its cache index…)
 	}
-	op := recorder.Open{At: o.At, Path: o.Path, PID: o.PID}
+	op := openOf(o)
 	defer func() {
 		if o.Alias != "" && o.Alias != o.Path {
 			s.log.Printf("flight recorder: %s (pid %d) opened %s by another name: %s", op.Image, o.PID, o.Path, o.Alias)

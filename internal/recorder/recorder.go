@@ -33,6 +33,11 @@ type Open struct {
 	// Start is when the opener started, as the operating system said at the
 	// time: with the PID it names the process for good. Zero if unknown.
 	Image string // its executable, as reported ("" if not)
+	// Alias is the name it was opened by when that isn't Path (a hard link,
+	// renamed since), and Dev and Ino which file it was, whatever its name
+	// (0: not said).
+	Alias    string
+	Dev, Ino uint64
 }
 
 // entry is what's kept: one process's opens of one file.

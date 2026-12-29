@@ -57,6 +57,9 @@ func (s *server) realReadVia(st baits.Store, op recorder.Open, via string) {
 	// (A wallet add-on's files in a browser's profile: the wallet's, named
 	// as such, and judged apart from the browser's own files.)
 	real, first := engine.RealStoreOf(st, op.Path)
+	if dev == "npm" {
+		first = engine.NpmrcFirst(first, op.Dev, op.Ino)
+	}
 	if !s.eng.RealFirst(op.PID, first) {
 		return // (heard already: by the other watch, or an earlier open)
 	}
@@ -71,12 +74,20 @@ func (s *server) realReadVia(st baits.Store, op recorder.Open, via string) {
 			s.log.Printf("fast real-data watch: %s (pid %d) read %s at %s and the Security log told the guard first", op.Image, op.PID, op.Path, op.At.Local().Format("15:04:05.000"))
 		}
 	}
-	oa := &detect.Access{Time: op.At, Op: detect.OpRead, Path: op.Path, PID: op.PID, Image: op.Image,
-		Real: &detect.RealStore{ID: real.ID, Name: real.Name, Kind: real.Kind, In: real.In, Dev: dev, Heard: heard, Via: via}}
+	oa := realAccess(real, first, dev, op, heard, via)
 	go s.safe("real data guard", func() {
 		if u, err := procinfo.UserID(op.PID); err == nil {
 			oa.UserID = u
 		}
 		s.eng.HandleRealRead(oa)
 	})
+}
+
+// realAccess is op, a read of the store real, as the engine judges it: with
+// which file it was and the name it was opened by, which can be another file
+// than the one at op.Path now (moved away, and still the store's for a day).
+func realAccess(real detect.RealStore, first, dev string, op recorder.Open, heard time.Time, via string) *detect.Access {
+	return &detect.Access{Time: op.At, Op: detect.OpRead, Path: op.Path, PID: op.PID, Image: op.Image,
+		Real: &detect.RealStore{ID: real.ID, Name: real.Name, Kind: real.Kind, In: real.In, Dev: dev, Heard: heard, Via: via,
+			First: first, As: op.Alias, FileDev: op.Dev, FileIno: op.Ino}}
 }

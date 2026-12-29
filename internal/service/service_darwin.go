@@ -428,7 +428,8 @@ func (s *server) onStoreOpen(ev eswatch.Event) {
 	if ev.Alias != "" {
 		s.log.Printf("flight recorder: %s (pid %d) opened %s by another name: %s", ev.Proc.Image, ev.Proc.PID, ev.Path, ev.Alias)
 	}
-	s.noteStore(recorder.Open{At: ev.At, Path: ev.Path, PID: ev.Proc.PID, PPID: ev.Proc.PPID, Start: ev.Proc.Started, Image: ev.Proc.Image})
+	s.noteStore(recorder.Open{At: ev.At, Path: ev.Path, PID: ev.Proc.PID, PPID: ev.Proc.PPID, Start: ev.Proc.Started, Image: ev.Proc.Image,
+		Alias: ev.Alias, Dev: ev.Dev, Ino: ev.Ino})
 }
 
 // onExec gets every program started.
