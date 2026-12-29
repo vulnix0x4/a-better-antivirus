@@ -1464,6 +1464,9 @@ func trustedWhy(v classify.Verdict) (string, string) {
 // HandleAccess processes one bait access that a watcher reports after the
 // fact (on Windows, a Security 4663 event): the program isn't held.
 func (e *Engine) HandleAccess(oa *detect.Access) {
+	if oa.Op == detect.OpElevate && e.IsVerifiedFolderRegistration(oa) {
+		return
+	}
 	if oa.Op == detect.OpBlind {
 		if oa.Blind != nil {
 			e.handleBlind(oa)
