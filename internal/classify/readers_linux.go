@@ -99,9 +99,26 @@ func (c *Classifier) openedByYou(image string, pid uint32, bait Bait, r reader) 
 // webNetworkProcess: macOS only (Safari's WebKit network process).
 func webNetworkProcess(string, provenance.Result) bool { return false }
 
-// KeychainClient is macOS's (readers_darwin.go): its login keychain is
-// opened by every program that keeps a password in it. Not here.
-func (c *Classifier) KeychainClient(image string, pid uint32, sig provenance.Result) string {
+// KeychainClient recognizes only the packaged daemon reading its own
+// files. Other tools in the same package (kwallet-query) are ordinary readers.
+func (c *Classifier) KeychainClient(image string, pid uint32, sig provenance.Result, path string) string {
+	if !sig.Valid {
+		return ""
+	}
+	switch image {
+	case "/usr/bin/gnome-keyring-daemon":
+		if sig.Signer == "gnome-keyring" && filepath.Ext(path) == ".keyring" {
+			return "GNOME Keyring"
+		}
+	case "/usr/bin/kwalletd5":
+		if (sig.Signer == "libkf5wallet-bin" || sig.Signer == "kf5-kwallet" || sig.Signer == "kwallet5" || sig.Signer == "kwalletd5") && filepath.Ext(path) == ".kwl" {
+			return "KWallet"
+		}
+	case "/usr/bin/kwalletd6", "/usr/bin/ksecretd":
+		if (sig.Signer == "kwallet" || sig.Signer == "kwallet6" || sig.Signer == "kf6-kwallet" || sig.Signer == "kwalletd6") && filepath.Ext(path) == ".kwl" {
+			return "KWallet"
+		}
+	}
 	return ""
 }
 

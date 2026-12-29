@@ -194,7 +194,7 @@ func (e *Engine) HandleRealRead(oa *detect.Access) {
 		return
 	}
 	if why := e.keychainClient(cls, oa, image, ref); why != "" {
-		e.Ops.Logf("%s (pid %d) read %s (%s): %s, keeping its own passwords in the keychain: never judged", image, oa.PID, oa.Path, oa.Real.Name, why)
+		e.Ops.Logf("%s (pid %d) read %s (%s): %s: never judged", image, oa.PID, oa.Path, oa.Real.Name, why)
 		return
 	}
 	if oa.Real.Dev != "" {
@@ -327,11 +327,15 @@ func (e *Engine) HandleRealRead(oa *detect.Access) {
 }
 
 func (e *Engine) keychainClient(cls *classify.Classifier, oa *detect.Access, image string, ref classify.Bait) string {
-	if oa.Real == nil || config.CatalogBaitID(oa.Real.ID) != "keychain" || !baits.SystemStore(oa.Real.ID) {
+	if oa.Real == nil || !baits.SystemStore(oa.Real.ID) {
+		return ""
+	}
+	id := config.CatalogBaitID(oa.Real.ID)
+	if id != "keychain" && id != "keyring" {
 		return ""
 	}
 	sig := e.verifyRunning(oa.PID, image) // (the code that runs, not the file now at its name)
-	why := cls.KeychainClient(image, oa.PID, sig)
+	why := cls.KeychainClient(image, oa.PID, sig, oa.Path)
 	if why == "" {
 		return ""
 	}
@@ -353,10 +357,22 @@ func (e *Engine) keychainClient(cls *classify.Classifier, oa *detect.Access, ima
 			return ""
 		}
 	}
+	if id == "keyring" {
+		// (No drivenApp: the switches and settings it looks for are
+		// browsers', Node's and macOS's, and gnome-keyring-daemon's own -r,
+		// --replace, is no --require. A library from a folder of yours, or a
+		// starter nobody vouches for, made v critical above; one from memory
+		// didn't.)
+		if how := e.keyringTampered(cls, oa); how != "" {
+			e.Ops.Logf("%s (pid %d) read %s (%s): %s, but %s: no pass", image, oa.PID, oa.Path, oa.Real.Name, why, how)
+			return ""
+		}
+		return why + ", managing its own password store"
+	}
 	if e.drivenApp(cls, oa, image) {
 		return "" // (made to run someone else's code: judged as before)
 	}
-	return why
+	return why + ", keeping its own passwords in the keychain"
 }
 
 // agentPassDriven says why a coding agent's own app's program reading the
@@ -940,6 +956,11 @@ func storeKey(r *detect.RealStore) string { return r.ID + "|" + strings.ToLower(
 // first.
 func RealStoreOf(st baits.Store, path string) (r detect.RealStore, first string) {
 	r = detect.RealStore{ID: st.ID, Name: st.Name, Kind: st.Kind}
+	// GNOME Keyring and KWallet share a store, but have different daemons.
+	// Judge the first read of each, even if the other was read already.
+	if st.Kind == baits.StoreKeys && config.CatalogBaitID(st.ID) == "keyring" {
+		return r, st.ID + "#" + filepath.Ext(path)
+	}
 	if st.Kind != baits.StoreBrowser {
 		return r, st.ID
 	}

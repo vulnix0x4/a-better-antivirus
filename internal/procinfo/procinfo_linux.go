@@ -757,8 +757,7 @@ func foreignIn(r io.Reader, here func(rng, p string, deleted bool) string, forei
 			continue
 		}
 		seen[p] = true
-		if strings.HasPrefix(p, "/memfd:") || strings.HasPrefix(p, "/dev/") || strings.HasPrefix(p, "/SYSV") ||
-			strings.HasPrefix(p, "/proc/") || strings.HasPrefix(p, "/anon_hugepage") || strings.HasPrefix(p, "/[") {
+		if fromMemory(p) {
 			continue
 		}
 		if p = here(f[0], p, deleted); foreign(p, deleted) {
@@ -766,6 +765,44 @@ func foreignIn(r io.Reader, here func(rng, p string, deleted bool) string, forei
 		}
 	}
 	return "", false
+}
+
+// fromMemory: p, a name in a process's maps, is no file on a disk.
+func fromMemory(p string) bool {
+	return strings.HasPrefix(p, "/memfd:") || strings.HasPrefix(p, "/dev/") || strings.HasPrefix(p, "/SYSV") ||
+		strings.HasPrefix(p, "/proc/") || strings.HasPrefix(p, "/anon_hugepage") || strings.HasPrefix(p, "/[")
+}
+
+// MemoryCode names the first code a process has loaded from a file kept only
+// in memory (memfd_create, /dev/shm), which ForeignCode leaves alone. A
+// library can be loaded from one like from any file (LD_PRELOAD=/proc/…/fd/N).
+// ok: its maps could be read. Code with no name at all isn't reported:
+// libraries that compile as they go (PCRE2) make it.
+func MemoryCode(pid uint32) (name string, ok bool) {
+	f, err := os.Open(fmt.Sprintf("/proc/%d/maps", pid))
+	if err != nil {
+		return "", false
+	}
+	defer f.Close()
+	return memoryIn(f)
+}
+
+// memoryIn is MemoryCode on a process's maps (r).
+func memoryIn(r io.Reader) (name string, ok bool) {
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 64<<10), 1<<20)
+	for sc.Scan() {
+		ok = true // (a process that has ended has empty maps)
+		line := sc.Text()
+		f := strings.Fields(line)
+		if len(f) < 6 || !strings.Contains(f[1], "x") {
+			continue
+		}
+		if p := line[strings.Index(line, f[5]):]; fromMemory(p) {
+			return p, true
+		}
+	}
+	return "", ok && sc.Err() == nil
 }
 
 // foreignLib says whether the loaded library p (deleted: gone from its

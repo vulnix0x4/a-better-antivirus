@@ -142,9 +142,10 @@ func (c *Classifier) openedByYou(image string, pid uint32, bait Bait, r reader) 
 // webNetworkProcess: macOS only (Safari's WebKit network process).
 func webNetworkProcess(string, provenance.Result) bool { return false }
 
-// KeychainClient is macOS's (readers_darwin.go): its login keychain is
-// opened by every program that keeps a password in it. Not here.
-func (c *Classifier) KeychainClient(image string, pid uint32, sig provenance.Result) string {
+// KeychainClient is macOS's (readers_darwin.go), whose login keychain is
+// opened by every program that keeps a password in it, and Linux's
+// (readers_linux.go), for the keyring's own daemons. Not here.
+func (c *Classifier) KeychainClient(image string, pid uint32, sig provenance.Result, path string) string {
 	return ""
 }
 

@@ -119,7 +119,7 @@ func ownInstall(image string, dirs []string) bool {
 // The caller still judges the chain: a read made critical by what started
 // it is never let go for this. The owner, 2026-12-15: a warning a day per
 // app for what every Mac app does is what ABA must not do.
-func (c *Classifier) KeychainClient(image string, pid uint32, sig provenance.Result) string {
+func (c *Classifier) KeychainClient(image string, pid uint32, sig provenance.Result, path string) string {
 	if image == "" || !sig.Valid {
 		return ""
 	}

@@ -182,3 +182,40 @@ func TestLinuxStrikeExempt(t *testing.T) {
 		t.Error("Firefox is Discord")
 	}
 }
+
+func TestKeyringDaemon(t *testing.T) {
+	const gnome = "/usr/bin/gnome-keyring-daemon"
+	const ring, wallet = "login.keyring", "kdewallet.kwl"
+	c := &Classifier{}
+	if got := c.KeychainClient(gnome, 1, provenance.Result{Signer: "gnome-keyring"}, ring); got != "" {
+		t.Errorf("unverified daemon recognized as %q", got)
+	}
+	for _, tc := range []struct {
+		image, pkg, file string
+		want             bool
+	}{
+		{gnome, "gnome-keyring", ring, true},
+		{"/usr/bin/kwalletd5", "libkf5wallet-bin", wallet, true},
+		{"/usr/bin/kwalletd5", "kf5-kwallet", wallet, true},
+		{"/usr/bin/kwalletd5", "kwallet5", wallet, true},
+		{"/usr/bin/kwalletd5", "kwalletd5", wallet, true},
+		{"/usr/bin/kwalletd6", "kwallet", wallet, true},
+		{"/usr/bin/kwalletd6", "kwallet6", wallet, true},
+		{"/usr/bin/kwalletd6", "kwalletd6", wallet, true},
+		{"/usr/bin/ksecretd", "kf6-kwallet", wallet, true},
+		{"/usr/bin/ksecretd", "kwallet", wallet, true},
+		{"/usr/bin/ksecretd", "kwalletd6", wallet, true},
+		{gnome, "", ring, false},
+		{gnome, "gnome-keyring-tools", ring, false},
+		{gnome, "kwallet", ring, false},
+		{gnome, "gnome-keyring", wallet, false},
+		{"/usr/bin/ksecretd", "kwallet", ring, false},
+		{"/usr/bin/kwallet-query", "kwallet", wallet, false},
+		{"/usr/local/bin/gnome-keyring-daemon", "gnome-keyring", ring, false},
+	} {
+		sig := provenance.Result{Signed: tc.pkg != "", Valid: tc.pkg != "", Signer: tc.pkg}
+		if got := c.KeychainClient(tc.image, 1, sig, tc.file); (got != "") != tc.want {
+			t.Errorf("%s (%q) reading %s: got %q, want recognized %v", tc.image, tc.pkg, tc.file, got, tc.want)
+		}
+	}
+}

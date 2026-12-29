@@ -117,7 +117,7 @@ func TestKeychainClientIsMacOSOrAnInstalledSignedApp(t *testing.T) {
 		{"/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend", apple, false},
 		{"/Applications/Xcode.app/Contents/MacOS/Xcode", apple, true},
 	} {
-		got := c.KeychainClient(tc.image, 0, tc.sig)
+		got := c.KeychainClient(tc.image, 0, tc.sig, "")
 		if (got != "") != tc.want {
 			t.Errorf("%s signed %q: KeychainClient %q, want %v", tc.image, tc.sig.Signer+tc.sig.Error, got, tc.want)
 		}
