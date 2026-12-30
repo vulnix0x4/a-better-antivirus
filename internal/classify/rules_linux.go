@@ -247,12 +247,17 @@ func GeneralizePath(image string) string {
 // ---- looking at processes (replaced in tests) ----
 
 type procView struct {
-	Parent  func(pid uint32) uint32
-	Image   func(pid uint32) string
-	Args    func(pid uint32) []string
-	Cwd     func(pid uint32) string
-	Stdin   func(pid uint32) string
-	TTY     func(pid uint32) int
+	Parent func(pid uint32) uint32
+	Image  func(pid uint32) string
+	Args   func(pid uint32) []string
+	Cwd    func(pid uint32) string
+	Stdin  func(pid uint32) string
+	TTY    func(pid uint32) int
+	// Leads says pid leads its session, and Forked that it is a fork of
+	// parent, still running what parent runs (nil: never). See
+	// awaytty_linux.go.
+	Leads   func(pid uint32) bool
+	Forked  func(pid, parent uint32) bool
 	Foreign func(pid uint32) (string, bool)
 	Started func(pid uint32) int64 // 0 once it's gone
 	// Began is Started, and for a process that has exited lately, when it
@@ -308,6 +313,8 @@ var view = procView{
 	Cwd:     procinfo.Cwd,
 	Stdin:   procinfo.Stdin,
 	TTY:     procinfo.TTY,
+	Leads:   procinfo.LeadsSession,
+	Forked:  procinfo.ForkOf,
 	Foreign: procinfo.ForeignCode,
 	Started: func(pid uint32) int64 {
 		t, _ := procinfo.CreateTime(pid)
@@ -841,7 +848,9 @@ func rejudge(links []link) origin {
 // Where init or a service manager took a process over from a starter that
 // has exited, the chain goes on from ABA's record of process starts (see
 // recorded_unix.go).
-func chain(pid uint32, image string) []link { return heldTerminals(walk(pid, image, 16)) }
+func chain(pid uint32, image string) []link {
+	return heldTerminals(awayTerminals(walk(pid, image, 16)))
+}
 
 // walk is chain, room links at most.
 func walk(pid uint32, image string, room int) []link {

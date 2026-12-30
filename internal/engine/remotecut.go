@@ -764,7 +764,8 @@ func swappable(images, lines []string) []string {
 // they open), by its file name.
 func desktopShell(image string) bool {
 	switch strings.ToLower(filepath.Base(strings.ReplaceAll(image, `\`, "/"))) {
-	case "explorer.exe", "finder", "dock", "loginwindow", "gnome-shell", "plasmashell", "xfce4-panel", "xfdesktop", "cinnamon", "mate-panel":
+	case "explorer.exe", "finder", "dock", "loginwindow", "gnome-shell", "plasmashell", "xfce4-panel", "xfdesktop", "cinnamon", "mate-panel",
+		"start-hyprland", "hyprland", "sway", "niri":
 		return true
 	}
 	return false
